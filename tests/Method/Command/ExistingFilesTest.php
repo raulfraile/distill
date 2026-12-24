@@ -41,6 +41,7 @@ class ExistingFilesTest extends TestCase
             'unrar' => [new Command\Unrar(), new Simple\Rar(), 'rar', '1.txt'],
             '7z' => [new Command\X7Zip(), new Simple\X7z(), '7z', '1.txt'],
             'tar' => [new Command\GnuTar(), new Simple\Tar(), 'tar', '1.txt'],
+            'bsdtar' => [new Command\Bsdtar(), new Simple\X7z(), '7z', '1.txt'],
             'cpio' => [new Command\Cpio(), new Simple\Cpio(), 'cpio', '1.txt'],
             'ar' => [new Command\Ar(), new Simple\Ar(), 'ar', '1.txt'],
             'cabextract' => [new Command\Cabextract(), new Simple\Cab(), 'cab', '1.txt'],

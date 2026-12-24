@@ -2,12 +2,13 @@
 
 namespace Distill\Tests\Method\Command;
 
+use Distill\Method\Command\Bsdtar;
 use Distill\Method\Command\X7Zip;
 use Distill\Tests\TestCase;
 
 class WindowsCommandTest extends TestCase
 {
-    private const VARIABLES = ['ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)', 'PATH'];
+    private const VARIABLES = ['ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)', 'PATH', 'SystemRoot'];
 
     private array $environment = [];
 
@@ -70,6 +71,18 @@ class WindowsCommandTest extends TestCase
         $this->assertNull($this->find('tar'));
     }
 
+    public function testBsdtarIsTheCommandOfTheSystem()
+    {
+        $this->skipOnOtherSystems();
+        $this->createFile('path\tar.exe', '');
+        putenv('PATH='.$this->getTemporaryPath().'\path');
+        $this->assertNull($this->find('bsdtar'));
+
+        putenv('SystemRoot='.$this->getTemporaryPath());
+        $this->createFile('System32\tar.exe', '');
+        $this->assertSame($this->getTemporaryPath().'\System32\tar.exe', $this->find('bsdtar'));
+    }
+
     public function testTheInstalledCommandsAreFound()
     {
         $this->skipOnOtherSystems();
@@ -82,6 +95,7 @@ class WindowsCommandTest extends TestCase
         }
         $this->assertNotNull($this->find('7z'));
         $this->assertNotNull($this->find('unrar'));
+        $this->assertTrue((new Bsdtar())->isSupported());
     }
 
     private function find(string $command): ?string

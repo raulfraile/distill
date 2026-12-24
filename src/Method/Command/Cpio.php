@@ -52,7 +52,12 @@ class Cpio extends AbstractCommandMethod
     public function isSupported(): bool
     {
         if (null === $this->supported) {
-            $this->supported = $this->existsCommand('cpio');
+            $this->supported = false;
+            if ($this->existsCommand('cpio')) {
+                $this->executeCommand('cpio --version', $version);
+                // it also reads other formats, and may ask for a password. The Bsdtar method checks the format
+                $this->supported = !str_contains(implode('', $version ?? []), 'bsdcpio');
+            }
         }
 
         return $this->supported;

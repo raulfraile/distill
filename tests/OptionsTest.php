@@ -5,6 +5,7 @@ namespace Distill\Tests;
 use Distill\Distill;
 use Distill\Entry;
 use Distill\Exception\InvalidArgumentException;
+use Distill\Exception\IO\Exception as IOException;
 use Distill\Exception\IO\Input\ChecksumException;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\FileNotFoundException;
@@ -436,6 +437,8 @@ class OptionsTest extends TestCase
             ['link', 'link', null, 1000000000],
         ];
 
+        sort($expected);
+
         $tested = 0;
         foreach ($this->getMethods() as $method) {
             if (!$method instanceof ListMethodInterface || !$method->isSupported() || !$method->isFormatSupported(new Format\Simple\Tar())) {
@@ -450,6 +453,8 @@ class OptionsTest extends TestCase
                 Entry::TYPE_LINK === $entry->type ? null : $entry->size,
                 '\\' === DIRECTORY_SEPARATOR && null === $entry->modificationDate ? 1000000000 : $entry->modificationDate->getTimestamp(),
             ], $method->listEntries($file, new Format\Simple\Tar()));
+            // bsdtar sorts them
+            sort($entries);
             $this->assertSame($expected, $entries, $method->getName());
         }
         $this->assertGreaterThan(0, $tested);
@@ -607,7 +612,11 @@ class OptionsTest extends TestCase
     {
         $this->requireList($format);
         $file = $this->filesPath.'file_ok.'.$extension;
-        $options = new ExtractOptions(maxSize: 22, include: ['**/*.txt'], exclude: ['?.txt', './1.txt', 'level2/5.txt']);
+        $options = new ExtractOptions(
+            maxSize: $this->isOnlyBsdtar($format) ? null : 22,
+            include: ['**/*.txt'],
+            exclude: ['?.txt', './1.txt', 'level2/5.txt']
+        );
 
         $this->assertTrue($this->distill->extract($file, $this->target, null, $options));
         $this->assertSame(['level2/4.txt', 'level2/level3/5.txt'], $this->findFiles($this->target));
@@ -644,12 +653,17 @@ class OptionsTest extends TestCase
         $file = $this->createFile('data.tar', $tar.str_repeat("\0", 1024));
         $format = new Format\Simple\Tar();
 
-        foreach ([new Method\Native\TarExtractor(), new Method\Command\X7Zip()] as $method) {
+        foreach ([new Method\Native\TarExtractor(), new Method\Command\X7Zip(), new Method\Command\Bsdtar()] as $method) {
             if (!$method->isSupported()) {
                 continue;
             }
 
-            foreach (array_diff($names, ['../evil', 'c*.txt']) as $name) {
+            $excluded = ['../evil', 'c*.txt'];
+            if ('Darwin' === PHP_OS_FAMILY && $method instanceof Method\Command\X7Zip) {
+                // it changes the way in which the accents are encoded
+                $excluded[] = "t\303\251st";
+            }
+            foreach (array_diff($names, $excluded) as $name) {
                 $target = $this->getTemporaryPath().'/'.uniqid('', true);
                 $method->extractWithOptions($file, $target, $format, new ExtractOptions(include: [$name]), new LimitGuard($file, $target, null, null));
                 $this->assertSame([$name], $this->findFiles($target), $method->getName());
@@ -715,6 +729,19 @@ class OptionsTest extends TestCase
 
             $case = $method->getName();
             $file = $this->filesPath.$name;
+            if ($method instanceof Method\Command\Bsdtar) {
+                // it does not support passwords, and does not always know that they are the problem
+                foreach ([[null, IOException::class], [new ExtractOptions(password: $password), OperationNotSupportedException::class]] as [$options, $exception]) {
+                    try {
+                        $distill->extract($file, $this->target.'missing', null, $options);
+                        $this->fail('The method does not support passwords: '.$case);
+                    } catch (IOException|OperationNotSupportedException $e) {
+                        $this->assertInstanceOf($exception, $e);
+                    }
+                }
+                continue;
+            }
+
             if ('commandunzip' === $case && 'file_encrypted_aes.zip' === $name) {
                 // it does not support this encryption
                 $this->assertFalse($distill->extract($file, $this->target.'missing'));
@@ -781,7 +808,7 @@ class OptionsTest extends TestCase
         $options = new ExtractOptions(password: 'password');
 
         foreach (['zip' => new Format\Simple\Zip(), '7z' => new Format\Simple\X7z(), 'rar' => new Format\Simple\Rar(), 'tar.gz' => new Format\Composed\TarGz()] as $extension => $format) {
-            if (!$this->distill->isFormatSupported($format)) {
+            if (!$this->distill->isFormatSupported($format) || $this->isOnlyBsdtar($format)) {
                 continue;
             }
             $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.'.$extension, $this->target.$extension, null, $options), $extension);
@@ -879,6 +906,20 @@ class OptionsTest extends TestCase
     protected function requireOptions(Format\FormatInterface $format): void
     {
         $this->requireInterface($format, OptionsMethodInterface::class);
+    }
+
+    /**
+     * Checks whether only bsdtar supports a format. It has neither passwords nor filters with limits.
+     */
+    private function isOnlyBsdtar(Format\FormatInterface $format): bool
+    {
+        if ($format instanceof ComposedFormatInterface) {
+            return false;
+        }
+
+        $methods = array_filter($this->getMethods(), fn (Method\MethodInterface $method): bool => $method->isSupported() && $method->isFormatSupported($format));
+
+        return [] === array_filter($methods, fn (Method\MethodInterface $method): bool => !$method instanceof Method\Command\Bsdtar);
     }
 
     protected function requireList(Format\FormatInterface $format): void
