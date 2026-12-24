@@ -77,7 +77,7 @@ class Distill
         $containerProvider = new ContainerProvider($this->disabledMethods, $this->disabledFormats);
         $this->container->register($containerProvider);
 
-        $this->initialized = false;
+        $this->initialized = true;
     }
 
     /**

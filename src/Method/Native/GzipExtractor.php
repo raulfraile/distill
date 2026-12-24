@@ -131,8 +131,9 @@ class GzipExtractor extends AbstractMethod
         }
 
         // write file
-        $outputFilename = $fileHeader->getOriginalFilename();
-        if (empty($outputFilename)) {
+        // the stored name must not be able to point outside the target directory
+        $outputFilename = basename((string) $fileHeader->getOriginalFilename());
+        if ('' === $outputFilename) {
             $outputFilename = pathinfo($filename, PATHINFO_FILENAME);
         }
         $location = $target.DIRECTORY_SEPARATOR.$outputFilename;

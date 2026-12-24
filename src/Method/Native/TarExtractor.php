@@ -166,9 +166,10 @@ class TarExtractor extends AbstractMethod
      */
     protected function readBlockData($fileHandler, int $size): string
     {
-        $blockSize = $size + (512 - ($size % 512));
+        // data is padded to fill whole blocks
+        $padding = (self::SIZE_HEADER_BLOCK - ($size % self::SIZE_HEADER_BLOCK)) % self::SIZE_HEADER_BLOCK;
         $data = fread($fileHandler, $size);
-        fseek($fileHandler, $blockSize - $size, SEEK_CUR);
+        fseek($fileHandler, $padding, SEEK_CUR);
 
         return $data;
     }

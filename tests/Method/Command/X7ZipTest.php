@@ -18,4 +18,12 @@ class X7ZipTest extends AbstractMethodTestCase
 
         parent::setUp();
     }
+
+    public function testTargetIsEscaped()
+    {
+        $target = $this->getTemporaryPath().'/with spaces; $(touch injected)';
+
+        $this->assertTrue($this->extract('file_ok.7z', $target, new Format\Simple\X7z()));
+        $this->assertUncompressed($target, 'file_ok.7z');
+    }
 }

@@ -17,6 +17,7 @@ use Distill\Exception;
 use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
+use Distill\Method\Native\GzipExtractor\FileHeader;
 
 /**
  * Extracts files from gz archives using the zlib extension.
@@ -38,7 +39,7 @@ class Zlib extends AbstractMethod
 
         $originalFilename = $this->getOriginalFilename($file);
         if (null === $originalFilename) {
-            $originalFilename = basename($file);
+            $originalFilename = pathinfo($file, PATHINFO_FILENAME);
         }
 
         $source = gzopen($file, 'rb');
@@ -108,20 +109,24 @@ class Zlib extends AbstractMethod
         }
 
         fseek($fileHandler, 3);
-        $flags = ord(fread($fileHandler, 1));
+        $flags = fread($fileHandler, 1);
 
-        $mask = 0x08;
         $name = '';
 
-        if (($flags & $mask) === $mask) {
-            fseek($fileHandler, 6, SEEK_CUR);
-            while (($char = fread($fileHandler, 1)) != "\0") {
-                $name .= $char;
+        try {
+            if ('' !== $flags && 0 !== (ord($flags) & FileHeader::FLAGS_NAME)) {
+                fseek($fileHandler, 6, SEEK_CUR);
+                $name = FileHeader::readString($fileHandler);
             }
+        } catch (\UnexpectedValueException $e) {
+            throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH, 0, $e);
+        } finally {
+            fclose($fileHandler);
         }
 
-        fclose($fileHandler);
+        // the stored name must not be able to point outside the target directory
+        $name = basename($name);
 
-        return $name;
+        return '' === $name ? null : $name;
     }
 }

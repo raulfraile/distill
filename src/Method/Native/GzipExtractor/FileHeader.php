@@ -149,12 +149,18 @@ class FileHeader
      * Reads a zero-terminated string.
      * @param resource $fileHandler File handler.
      *
+     * @throws \UnexpectedValueException When the string is not terminated.
+     *
      * @return string Zero-terminated string.
      */
     public static function readString($fileHandler): string
     {
         $result = '';
-        while (($char = fread($fileHandler, 1)) != "\0") {
+        while ("\0" !== ($char = fread($fileHandler, 1))) {
+            if (false === $char || '' === $char) {
+                throw new \UnexpectedValueException('Unexpected end of file');
+            }
+
             $result .= $char;
         }
 

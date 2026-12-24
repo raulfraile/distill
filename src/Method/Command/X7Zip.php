@@ -40,7 +40,7 @@ class X7Zip extends AbstractCommandMethod
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = '7z x -y '.escapeshellarg($file).' -o'.$target;
+        $command = '7z x -y '.escapeshellarg($file).' -o'.escapeshellarg($target);
 
         $exitCode = $this->executeCommand($command);
 
@@ -163,7 +163,7 @@ class X7Zip extends AbstractCommandMethod
             return false;
         }
 
-        $exitCode = $this->executeCommand('7z t '.$samples[Format\FormatInterface::SAMPLE_REGULAR]);
+        $exitCode = $this->executeCommand('7z t '.escapeshellarg($samples[Format\FormatInterface::SAMPLE_REGULAR]));
 
         return 0 === $exitCode;
     }

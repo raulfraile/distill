@@ -23,4 +23,21 @@ class TarExtractorTest extends AbstractMethodTestCase
         parent::setUp();
     }
 
+    public function testFilesFillingWholeBlocks()
+    {
+        $files = ['a.txt' => str_repeat('a', 512), 'b.txt' => str_repeat('b', 1024), 'c.txt' => 'c'];
+
+        $this->filesystem->mkdir($this->getTemporaryPath());
+        $archive = new \PharData($this->getTemporaryPath().'/data.tar');
+        foreach ($files as $name => $contents) {
+            $archive->addFromString($name, $contents);
+        }
+
+        $target = $this->getTemporaryPath().'/target';
+        $this->assertTrue($this->method->extract($this->getTemporaryPath().'/data.tar', $target, new Format\Simple\Tar()));
+
+        foreach ($files as $name => $contents) {
+            $this->assertStringEqualsFile($target.'/'.$name, $contents);
+        }
+    }
 }

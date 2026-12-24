@@ -453,4 +453,18 @@ class DistillTest extends TestCase
 
         $this->clearTemporaryPath();
     }
+
+    public function testContainerIsOnlyRebuiltAfterDisablingSomething()
+    {
+        $container = new \ReflectionProperty(Distill::class, 'container');
+
+        $this->distill->getChooser();
+        $first = $container->getValue($this->distill);
+        $this->distill->getChooser();
+        $this->assertSame($first, $container->getValue($this->distill));
+
+        $this->distill->disableFormat(Format\Simple\Zip::getName());
+        $this->assertFalse($this->distill->isFormatSupported(new Format\Simple\Zip()));
+        $this->assertNotSame($first, $container->getValue($this->distill));
+    }
 }
