@@ -213,7 +213,22 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
             return false;
         }
 
-        $exitCode = $this->executeCommand('7z t '.escapeshellarg($samples[Format\FormatInterface::SAMPLE_REGULAR]));
+        $sample = $samples[Format\FormatInterface::SAMPLE_REGULAR];
+        $temporaryFile = null;
+        if (str_starts_with($sample, 'phar://')) {
+            // commands cannot read the files inside a phar
+            $temporaryFile = tempnam(sys_get_temp_dir(), 'distill');
+            copy($sample, $temporaryFile);
+            $sample = $temporaryFile;
+        }
+
+        try {
+            $exitCode = $this->executeCommand('7z t '.escapeshellarg($sample));
+        } finally {
+            if (null !== $temporaryFile) {
+                unlink($temporaryFile);
+            }
+        }
 
         return 0 === $exitCode;
     }

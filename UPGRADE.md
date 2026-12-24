@@ -1,6 +1,17 @@
 # Upgrade notes
 
-## From 0.9 to the PHP 8 version
+## From 1.0 to 1.1
+
+* Files with an unknown or wrong extension are now extracted if their format can be detected from the contents. Before,
+  they failed with `FileUnknownFormatException` or `FileCorruptedException`. To accept only some formats, pass the
+  format to `extract()` or disable the others with `disableFormat()`.
+* Encrypted files throw `PasswordException`, instead of `FileCorruptedException`. With the `zip` extension, `extract()`
+  returned `true` without extracting anything. It returns `false` now if any other file cannot be written.
+* `extract()` and `extractWithoutRootDirectory()` have a new optional parameter, `$options`. Classes that extend `Distill`
+  and override them must add it.
+* The `Ace`, `Arc` and `Bin` formats have been removed. There was no way to extract them.
+
+## From 0.9 to 1.0
 
 ### Requirements
 
@@ -46,14 +57,6 @@ Other changes that can affect them:
 * `AbstractMethod::isHhvm()` has been removed.
 * `AbstractMethod::getFilesystem()` returns `Distill\Extractor\Util\Filesystem`, instead of the Symfony class.
 * `Distill\Extractor\Util\ProcessExecutor` has been removed.
-* `extract()` and `extractWithoutRootDirectory()` have a new optional parameter, `$options`. Classes that extend `Distill`
-  and override them must add it.
-* Encrypted files throw `PasswordException`, instead of `FileCorruptedException`. With the `zip` extension, `extract()`
-  returned `true` without extracting anything. It returns `false` now if any other file cannot be written.
-* Files with an unknown or wrong extension are now extracted if their format can be detected from the contents. Before,
-  they failed with `FileUnknownFormatException` or `FileCorruptedException`. To accept only some formats, pass the
-  format to `extract()` or disable the others with `disableFormat()`.
-* The `Ace`, `Arc` and `Bin` formats have been removed. There was no way to extract them.
 * `Distill\ContainerProvider` has been replaced by `Distill\Container`, and Distill's `$container` property is an
   object of that class instead of a Pimple container.
 * The unused `$extractor`, `$strategy`, `$formatGuesser` and `$files` properties of `Distill` have been removed.
