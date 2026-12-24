@@ -8,7 +8,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
 
-abstract class TestCase extends \PHPUnit_Framework_TestCase
+abstract class TestCase extends \PHPUnit\Framework\TestCase
 {
     /**
      * Test files path
@@ -33,7 +33,7 @@ abstract class TestCase extends \PHPUnit_Framework_TestCase
      */
     protected $filesystem;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->filesPath = __DIR__ . '/Resources/files/';
 
@@ -82,10 +82,10 @@ abstract class TestCase extends \PHPUnit_Framework_TestCase
 
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         $this->filesystem = new Filesystem();
-        if ($this->filesystem->exists($this->temporaryPath)) {
+        if (null !== $this->temporaryPath && $this->filesystem->exists($this->temporaryPath)) {
             $this->filesystem->remove($this->temporaryPath);
         }
     }
@@ -131,9 +131,8 @@ abstract class TestCase extends \PHPUnit_Framework_TestCase
 
     protected function assertUncompressed($directory, $originalFile, $isSingleFile = false, $prefixRemove = '')
     {
-        self::assertThat(
-            self::compareUncompressed($directory, $originalFile, $isSingleFile, $prefixRemove),
-            new \PHPUnit_Framework_Constraint_IsTrue(),
+        $this->assertTrue(
+            $this->compareUncompressed($directory, $originalFile, $isSingleFile, $prefixRemove),
             'uncompressed fail '.$originalFile
         );
     }

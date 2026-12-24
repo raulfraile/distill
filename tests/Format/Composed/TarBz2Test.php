@@ -3,11 +3,11 @@
 namespace Distill\Tests\Format\Composed;
 
 use Distill\Format\Composed\TarBz2;
-use Distill\Tests\Format\AbstractFormatTest;
+use Distill\Tests\Format\AbstractFormatTestCase;
 
-class TarBz2Test extends AbstractFormatTest
+class TarBz2Test extends AbstractFormatTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->format = new TarBz2();
     }

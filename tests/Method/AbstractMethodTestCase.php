@@ -10,7 +10,7 @@ use Distill\Tests\TestCase;
 use Symfony\Component\Process\Process;
 use \Mockery as m;
 
-abstract class AbstractMethodTest extends TestCase
+abstract class AbstractMethodTestCase extends TestCase
 {
     /** @var MethodInterface $method */
     protected $method;
@@ -19,7 +19,7 @@ abstract class AbstractMethodTest extends TestCase
     protected $unsupportedFormats = [];
     protected $validResources = ['file_ok'];
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -53,7 +53,7 @@ abstract class AbstractMethodTest extends TestCase
             return false;
         }
 
-        $process = new Process('command -v '.$command.' > /dev/null');
+        $process = Process::fromShellCommandline('command -v '.$command.' > /dev/null');
         $process->run();
 
         return $process->isSuccessful();
@@ -67,13 +67,6 @@ abstract class AbstractMethodTest extends TestCase
     protected function isWindows()
     {
         return defined('PHP_WINDOWS_VERSION_BUILD');
-    }
-
-    protected function checkFormatUsingMethod(FormatInterface $format)
-    {
-        /*$this->checkValidFormatUsingMethod($format);
-        $this->checkInvalidFormatUsingMethod($format);
-        $this->checkNoFormatUsingMethod($format);*/
     }
 
     public function testAllFormatsSupportedByMethod()

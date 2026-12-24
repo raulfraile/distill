@@ -3,11 +3,11 @@
 namespace Distill\Tests\Format\Simple;
 
 use Distill\Format\Simple\Xz;
-use Distill\Tests\Format\AbstractFormatTest;
+use Distill\Tests\Format\AbstractFormatTestCase;
 
-class XzTest extends AbstractFormatTest
+class XzTest extends AbstractFormatTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->format = new Xz();
     }

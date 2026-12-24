@@ -3,11 +3,11 @@
 namespace Distill\Tests\Format\Simple;
 
 use Distill\Format\Simple\Bz2;
-use Distill\Tests\Format\AbstractFormatTest;
+use Distill\Tests\Format\AbstractFormatTestCase;
 
-class Bz2Test extends AbstractFormatTest
+class Bz2Test extends AbstractFormatTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->format = new Bz2();
     }

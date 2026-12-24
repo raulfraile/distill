@@ -4,11 +4,11 @@ namespace Distill\Tests\Method\Native;
 
 use Distill\Method;
 use Distill\Format;
-use Distill\Tests\Method\AbstractMethodTest;
+use Distill\Tests\Method\AbstractMethodTestCase;
 
-class GzipExtractorTest extends AbstractMethodTest
+class GzipExtractorTest extends AbstractMethodTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->method = new Method\Native\GzipExtractor();
 

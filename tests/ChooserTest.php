@@ -14,7 +14,7 @@ class ChooserTest extends TestCase
      */
     protected $chooser;
 
-    public function setUp()
+    public function setUp(): void
     {
         $supportChecker = m::mock('Distill\SupportCheckerInterface');
         $supportChecker->shouldReceive('isFormatSupported')->andReturn(true);
@@ -27,7 +27,7 @@ class ChooserTest extends TestCase
 
     public function testExceptionWhenNoStrategyIsDefined()
     {
-        $this->setExpectedException('Distill\\Exception\\StrategyRequiredException');
+        $this->expectException('Distill\\Exception\\StrategyRequiredException');
 
         $formatGuesser = m::mock('Distill\FormatGuesserInterface');
         $formatGuesser->shouldReceive('guess')->andReturn(
@@ -43,7 +43,7 @@ class ChooserTest extends TestCase
 
     public function testExceptionWhenNoFormatGuesserIsDefined()
     {
-        $this->setExpectedException('Distill\\Exception\\FormatGuesserRequiredException');
+        $this->expectException('Distill\\Exception\\FormatGuesserRequiredException');
 
         $this->chooser
             ->setFiles(['test.tgz', 'test.zip'])
@@ -52,7 +52,7 @@ class ChooserTest extends TestCase
 
     public function testExceptionInGetPreferredFilesOrderedWhenNoStrategyIsDefined()
     {
-        $this->setExpectedException('Distill\\Exception\\StrategyRequiredException');
+        $this->expectException('Distill\\Exception\\StrategyRequiredException');
 
         $this->chooser->getPreferredFilesOrdered();
     }

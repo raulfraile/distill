@@ -16,7 +16,7 @@ class DistillTest extends TestCase
      */
     protected $distill;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->distill = new Distill();
         parent::setUp();
@@ -24,7 +24,7 @@ class DistillTest extends TestCase
 
     public function testCorruptedInputFileThrowsException()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileCorruptedException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileCorruptedException');
 
         try {
             $this->distill->extract($this->filesPath.'file_fake.zip', $this->getTemporaryPath());
@@ -37,7 +37,7 @@ class DistillTest extends TestCase
 
     public function testNotFoundInputFileThrowsException()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileNotFoundException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileNotFoundException');
 
         $notFoundFile = sys_get_temp_dir().'/'.uniqid();
 
@@ -51,7 +51,7 @@ class DistillTest extends TestCase
 
     public function testInputFileNotReadableThrowsException()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileNotReadableException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileNotReadableException');
 
         $notReadableFile = sys_get_temp_dir().'/'.uniqid();
         file_put_contents($notReadableFile, 'test');
@@ -67,7 +67,7 @@ class DistillTest extends TestCase
 
     public function testEmptyInputFileThrowsException()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileEmptyException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileEmptyException');
 
         $emptyFile = sys_get_temp_dir().'/'.uniqid();
         file_put_contents($emptyFile, '');
@@ -82,7 +82,7 @@ class DistillTest extends TestCase
 
     public function testUnknownInputFormatThrowsException()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileUnknownFormatException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileUnknownFormatException');
 
         $unknownFormatFile = sys_get_temp_dir().'/'.uniqid().'.xxx';
         file_put_contents($unknownFormatFile, 'test');
@@ -97,7 +97,7 @@ class DistillTest extends TestCase
 
     public function testOutputDirectoryNotWritableThrowsException()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Output\\TargetDirectoryNotWritableException');
+        $this->expectException('Distill\\Exception\\IO\\Output\\TargetDirectoryNotWritableException');
 
         $target = sys_get_temp_dir().'/'.uniqid();
         mkdir($target, 0000);
@@ -392,7 +392,7 @@ class DistillTest extends TestCase
 
     public function testCannotExtractWithoutRootDirectoryNoDirectoryZipFiles()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Output\\NotSingleDirectoryException');
+        $this->expectException('Distill\\Exception\\IO\\Output\\NotSingleDirectoryException');
 
         $target = $this->getTemporaryPath();
         $this->clearTemporaryPath();
@@ -421,7 +421,7 @@ class DistillTest extends TestCase
 
     public function testFormatIsNotSupportedAfterDisablingFormat()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileFormatNotSupportedException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileFormatNotSupportedException');
 
         $target = $this->getTemporaryPath();
         $this->clearTemporaryPath();
@@ -439,7 +439,7 @@ class DistillTest extends TestCase
 
     public function testFormatNotSupportedAfterDisablingAllMethods()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileFormatNotSupportedException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileFormatNotSupportedException');
 
         $target = $this->getTemporaryPath();
         $this->clearTemporaryPath();
