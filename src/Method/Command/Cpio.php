@@ -36,7 +36,7 @@ class Cpio extends AbstractCommandMethod
         $this->executeCommand('cpio --version', $version);
         $options = str_contains(implode('', $version), 'GNU') ? '--no-absolute-filenames ' : '';
 
-        $command = sprintf("cd %s && cpio -idv %s-F %s", escapeshellarg($target), $options, escapeshellarg($file));
+        $command = sprintf("cd %s && cpio -idvu %s-F %s", escapeshellarg($target), $options, escapeshellarg($file));
         $exitCode = $this->executeCommand($command);
 
         if ($exitCode > 0) {

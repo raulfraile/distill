@@ -35,7 +35,8 @@ class Unzip extends AbstractCommandMethod
     {
         $this->checkSupport($format);
 
-        $command = 'unzip '.escapeshellarg($file).' -d '.escapeshellarg($target);
+        $this->getFilesystem()->mkdir($target);
+        $command = 'unzip -o '.escapeshellarg($file).' -d '.escapeshellarg($target);
 
         $exitCode = $this->executeCommand($command, $a);
 
