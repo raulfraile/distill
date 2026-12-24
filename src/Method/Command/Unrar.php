@@ -36,22 +36,27 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
 
         $this->getFilesystem()->mkdir($target);
         // it asks for the password with "-p", and never does it with "-p-"
-        $command = 'unrar x -y '.(null === $this->options?->password ? '-p-' : '-p').' '.escapeshellarg($file);
+        $arguments = ['x', '-y', null === $this->options?->password ? '-p-' : '-p', $file];
 
+        $namesFile = null;
         if ($this->options?->hasFilters()) {
             $entries = $this->listEntries($file, $format, $this->options->password);
             $namesFile = $this->createNamesFile($entries, $target, $format);
             if (null === $namesFile) {
                 return true;
             }
-            $command .= ' -scfl @'.escapeshellarg(stream_get_meta_data($namesFile)['uri']);
+            array_push($arguments, '-scfl', '@'.$namesFile);
         }
+        $arguments[] = $target.DIRECTORY_SEPARATOR;
 
         $this->input = null === $this->options?->password ? null : $this->options->password."\n";
         try {
-            $exitCode = $this->executeCommand($command.' '.escapeshellarg($target.DIRECTORY_SEPARATOR), $output);
+            $exitCode = $this->executeCommand($this->createCommand('unrar', $arguments), $output);
         } finally {
             $this->input = null;
+            if (null !== $namesFile) {
+                @unlink($namesFile);
+            }
         }
 
         if (0 !== $exitCode && $this->isPasswordError(implode("\n", $output ?? []))) {
@@ -101,9 +106,8 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
         Format\FormatInterface $format,
         #[\SensitiveParameter] ?string $password = null
     ): array {
-        // dates are printed in the local time
         $exitCode = $this->captureCommand(
-            'TZ=UTC unrar lt -scfr '.(null === $password ? '-p-' : '-p').' '.escapeshellarg($file),
+            $this->createCommand('unrar', ['lt', '-scfr', null === $password ? '-p-' : '-p', $file]),
             $output,
             null === $password ? null : $password."\n",
             $errors
@@ -124,7 +128,7 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
             $properties = array_combine($matches[1], $matches[2]);
 
             $entries[] = new Entry(
-                $name,
+                $this->normalizeName($name),
                 match (true) {
                     'Directory' === ($properties['Type'] ?? '') => Entry::TYPE_DIRECTORY,
                     str_contains($properties['Type'] ?? '', 'link') => Entry::TYPE_LINK,
@@ -146,5 +150,15 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
     public function supportsOptions(Format\FormatInterface $format, ExtractOptions $options): bool
     {
         return function_exists('proc_open');
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function formatName(string $name): ?string
+    {
+        $name = parent::formatName($name);
+
+        return null !== $name && $this->isWindows() ? str_replace('/', '\\', $name) : $name;
     }
 }

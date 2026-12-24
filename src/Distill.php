@@ -251,7 +251,7 @@ class Distill
 
             $this->moveDirectory($files[0]->getPathname(), $path);
         } finally {
-            $this->filesystem->remove($tempDirectory);
+            $this->filesystem->removeTemporaryDirectory($tempDirectory);
         }
 
         return true;
@@ -266,8 +266,9 @@ class Distill
      */
     protected function moveDirectory(string $source, string $target): void
     {
-        $workingDirectory = getcwd();
-        if (false === $workingDirectory || $workingDirectory !== realpath($target)) {
+        // on Windows the same directory may have several paths
+        $workingDirectory = realpath((string) getcwd());
+        if (false === getcwd() || $workingDirectory !== realpath($target)) {
             $this->filesystem->remove($target);
             $this->filesystem->rename($source, $target);
 

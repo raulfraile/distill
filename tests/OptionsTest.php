@@ -244,6 +244,8 @@ class OptionsTest extends TestCase
 
     public function testPermissionsAndDatesAreKept()
     {
+        $this->skipOnWindows('there are not Unix permissions');
+
         $file = $this->createFile('data.tar', $this->createTar('dir/', '', '5', '0000555').$this->createTar('dir/run.sh', 'echo', '0', '0000755'));
 
         $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(maxSize: 100)));
@@ -276,6 +278,8 @@ class OptionsTest extends TestCase
 
     public function testOptionsAreNotIgnoredWhenThereIsNoMethodForThem()
     {
+        $this->skipOnWindows('there is no shell');
+
         $this->distill->enableMethod(Method\Command\Unshar::getName());
 
         try {
@@ -301,12 +305,44 @@ class OptionsTest extends TestCase
             $this->assertFalse($entry->isEncrypted);
             if (Entry::TYPE_FILE === $entry->type) {
                 $files[preg_replace('#^\./#', '', $entry->name)] = $entry->size;
-                $this->assertGreaterThan(2013, (int) $entry->modificationDate->format('Y'));
+                // on Windows the dates of the commands are unknown
+                if ('\\' !== DIRECTORY_SEPARATOR || null !== $entry->modificationDate) {
+                    $this->assertGreaterThan(2013, (int) $entry->modificationDate->format('Y'));
+                }
             }
         }
 
         ksort($files);
         $this->assertSame(self::FILES, $files);
+    }
+
+    public function testFilesAreNotExtractedOutsideTheTarget()
+    {
+        $name = 'distill'.uniqid().'.txt';
+        $absolute = sys_get_temp_dir().DIRECTORY_SEPARATOR.$name;
+        $names = ['..\\'.$name, '../'.$name, 'a\\..\\..\\'.$name, $absolute, str_replace('\\', '/', $absolute)];
+
+        $tested = 0;
+        foreach ($names as $i => $memberName) {
+            $file = $this->createFile($i.'/data.tar', $this->createTar($memberName, 'evil').str_repeat("\0", 1024));
+            foreach ($this->getMethods() as $method) {
+                if (!$method->isSupported() || !$method->isFormatSupported(new Format\Simple\Tar())) {
+                    continue;
+                }
+
+                $tested++;
+                try {
+                    $method->extract($file, dirname($file).'/target', new Format\Simple\Tar());
+                } catch (\Exception) {
+                    // rejecting the file is also right
+                }
+                $message = $method->getName().' '.$memberName;
+                $this->assertSame([], array_diff(scandir(dirname($file)), ['.', '..', 'data.tar', 'target']), $message);
+                $this->assertFileDoesNotExist($absolute, $message);
+                $this->filesystem->remove(dirname($file).'/target');
+            }
+        }
+        $this->assertGreaterThan(0, $tested);
     }
 
     public function testAllMethodsListTheSame()
@@ -333,7 +369,7 @@ class OptionsTest extends TestCase
                 $entry->type,
                 // 7zip uses the length of the path
                 Entry::TYPE_LINK === $entry->type ? null : $entry->size,
-                $entry->modificationDate->getTimestamp(),
+                '\\' === DIRECTORY_SEPARATOR && null === $entry->modificationDate ? 1000000000 : $entry->modificationDate->getTimestamp(),
             ], $method->listEntries($file, new Format\Simple\Tar()));
             $this->assertSame($expected, $entries, $method->getName());
         }
@@ -395,6 +431,7 @@ class OptionsTest extends TestCase
             $this->assertSame($this->filesPath.'file_fake.tar.gz', $e->getFilename());
         }
 
+        $this->skipOnWindows('there is no shell');
         $this->distill->enableMethod(Method\Command\Unshar::getName());
         $this->expectException(OperationNotSupportedException::class);
         $this->distill->listEntries($this->filesPath.'file_ok.shar');
@@ -518,6 +555,8 @@ class OptionsTest extends TestCase
 
     public function testFiltersWithUnusualNames()
     {
+        $this->skipOnWindows('these names are not valid');
+
         $names = ['-rf', '@list', "it's \"a\" \$x.txt", '[a].txt', "t\303\251st", ' space', 'c*.txt', 'cd.txt', '../evil', 'dir/-rf'];
         $tar = '';
         foreach ($names as $name) {
@@ -686,16 +725,16 @@ class OptionsTest extends TestCase
         $method = new class() extends Method\Command\X7Zip {
             public array $commands = [];
 
-            protected function executeCommand(string $command, & $output = null, ?string $directory = null): int
+            protected function executeCommand(string|array $command, & $output = null, ?string $directory = null): int
             {
-                $this->commands[] = $command;
+                $this->commands[] = implode(' ', (array) $command);
 
                 return parent::executeCommand($command, $output, $directory);
             }
 
-            protected function captureCommand(string $command, & $output, ?string $input = null, & $errors = null): int
+            protected function captureCommand(string|array $command, & $output, ?string $input = null, & $errors = null): int
             {
-                $this->commands[] = $command;
+                $this->commands[] = implode(' ', (array) $command);
 
                 return parent::captureCommand($command, $output, $input, $errors);
             }
@@ -733,7 +772,7 @@ class OptionsTest extends TestCase
         $files = [];
         if (is_dir($directory)) {
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
-                $files[] = substr($file->getPathname(), strlen($directory) + 1);
+                $files[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($directory) + 1));
             }
         }
         sort($files);

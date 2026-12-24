@@ -58,6 +58,8 @@ class DistillTest extends TestCase
 
     public function testInputFileNotReadableThrowsException()
     {
+        $this->skipOnWindows('there are not Unix permissions');
+
         $this->expectException('Distill\\Exception\\IO\\Input\\FileNotReadableException');
 
         $notReadableFile = sys_get_temp_dir().'/'.uniqid();
@@ -104,6 +106,8 @@ class DistillTest extends TestCase
 
     public function testOutputDirectoryNotWritableThrowsException()
     {
+        $this->skipOnWindows('there are not Unix permissions');
+
         $this->expectException('Distill\\Exception\\IO\\Output\\TargetDirectoryNotWritableException');
 
         $target = sys_get_temp_dir().'/'.uniqid();
@@ -417,12 +421,15 @@ class DistillTest extends TestCase
         $target = $this->getTemporaryPath();
         $this->clearTemporaryPath();
         mkdir($target);
+        $workingDirectory = getcwd();
         chdir($target);
 
         $response = $this->distill->extractWithoutRootDirectory($this->filesPath.'file_ok_dir.zip', '.', new Format\Simple\Zip());
 
         $this->assertTrue($response);
         $this->assertUncompressed($target, 'file_ok_dir.zip', false, '/uncompressed');
+        // Windows does not remove the working directory
+        chdir($workingDirectory);
         $this->clearTemporaryPath();
     }
 
@@ -551,6 +558,20 @@ class DistillTest extends TestCase
 
         $this->assertTrue($this->distill->extract($file, $this->getTemporaryPath().'/target'));
         $this->assertStringEqualsFile($this->getTemporaryPath().'/target/a.txt', 'content');
+    }
+
+    public function testCanExtractSelfExtracting7zFiles()
+    {
+        $directories = ['/usr/lib/7zip', '/usr/lib/p7zip', getenv('ProgramFiles').'\\7-Zip'];
+        $modules = array_filter(array_map(fn (string $directory): string => $directory.'/7zCon.sfx', $directories), 'is_file');
+        if ([] === $modules || !$this->distill->isFormatSupported(new Format\Simple\Exe())) {
+            $this->markTestSkipped('The 7zip module for self-extracting files is not installed');
+        }
+
+        $file = $this->createFile('data.exe', file_get_contents(reset($modules)).file_get_contents($this->filesPath.'file_ok.7z'));
+
+        $this->assertTrue($this->distill->extract($file, $this->getTemporaryPath().'/target'));
+        $this->assertUncompressed($this->getTemporaryPath().'/target', 'file_ok.7z');
     }
 
     public function testCanExtractSelfExtractingFiles()

@@ -31,6 +31,14 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     use OptionsTrait;
 
     /**
+     * Commands supported on Windows, and their directories inside the one for programs.
+     */
+    private const WINDOWS_DIRECTORIES = [
+        '7z' => '7-Zip',
+        'unrar' => 'WinRAR',
+    ];
+
+    /**
      * Input for the commands executed with options. Passwords go here, as other users can see the parameters.
      * @var string|null
      */
@@ -45,11 +53,13 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      */
     protected function existsCommand(string $command, & $binaryPath = null): bool
     {
-        if (!function_exists('exec')) {
-            return false;
+        if ($this->isWindows()) {
+            $binaryPath = $this->findWindowsCommand($command);
+
+            return null !== $binaryPath && function_exists('proc_open');
         }
 
-        if ($this->isWindows()) {
+        if (!function_exists('exec')) {
             return false;
         }
 
@@ -65,16 +75,70 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     }
 
     /**
-     * Executes a command.
+     * Finds a command on Windows. The programs there do not usually add themselves to the PATH.
      * @param string $command Command.
-     * @param array  $output  Command output lines.
+     *
+     * @return string|null Path, NULL if it is not installed or not supported on Windows.
+     */
+    protected function findWindowsCommand(string $command): ?string
+    {
+        if (!isset(self::WINDOWS_DIRECTORIES[$command])) {
+            return null;
+        }
+
+        $directories = [];
+        // first, as the ones in the PATH may be wrappers that leave the real command running when they are stopped
+        foreach (['ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)'] as $variable) {
+            if ('' !== (string) getenv($variable)) {
+                $directories[] = getenv($variable).'\\'.self::WINDOWS_DIRECTORIES[$command];
+            }
+        }
+        foreach (explode(';', (string) getenv('PATH')) as $directory) {
+            // only absolute paths, to never run a program from the current directory
+            if (1 === preg_match('#^([a-z]:)?[/\\\\]#i', $directory = trim($directory, ' "'))) {
+                $directories[] = $directory;
+            }
+        }
+
+        foreach ($directories as $directory) {
+            $path = rtrim($directory, '/\\').'\\'.$command.'.exe';
+            if (@is_file($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Creates a command with its arguments.
+     * @param string   $command   Command.
+     * @param string[] $arguments Arguments, without escaping them.
+     *
+     * @return string|string[] Escaped command, or a list on Windows. It is executed without a shell there, as it is
+     *                         not possible to escape all the characters.
+     */
+    protected function createCommand(string $command, array $arguments): string|array
+    {
+        if ($this->isWindows()) {
+            return [$this->findWindowsCommand($command) ?? $command, ...$arguments];
+        }
+
+        return implode(' ', array_map('escapeshellarg', [$command, ...$arguments]));
+    }
+
+    /**
+     * Executes a command.
+     * @param string|string[] $command   Command. A list is executed without a shell.
+     * @param array           $output    Command output lines.
+     * @param string|null     $directory Working directory.
      *
      * @return int Exit code.
      */
-    protected function executeCommand(string $command, & $output = null, ?string $directory = null): int
+    protected function executeCommand(string|array $command, & $output = null, ?string $directory = null): int
     {
-        if (null !== $this->guard) {
-            return $this->executeGuardedCommand($command, $output, $directory);
+        if (null !== $this->guard || is_array($command)) {
+            return $this->executeProcess($command, $output, $directory);
         }
 
         $prefix = null === $directory ? '' : 'cd '.escapeshellarg($directory).' && ';
@@ -86,26 +150,30 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     /**
      * Executes a command, stopping it if the files exceed the limits.
      *
-     * No file can exceed the maximum size, but several files together may do it for a moment, as they are checked
-     * periodically.
-     * @param string      $command   Command
-     * @param string[]    $output    Output
-     * @param string|null $directory Working directory
+     * No file can exceed the maximum size, except on Windows, but several files together may do it for a moment, as
+     * they are checked periodically.
+     * @param string|string[] $command   Command
+     * @param string[]        $output    Output
+     * @param string|null     $directory Working directory
      *
      * @return int Exit code.
      */
-    protected function executeGuardedCommand(string $command, & $output, ?string $directory): int
+    protected function executeProcess(string|array $command, & $output, ?string $directory): int
     {
-        $limit = '';
-        if (null !== $this->guard->getMaxSize()) {
-            // in blocks of 512 bytes, with one more to be able to know that the limit was exceeded
-            $limit = 'ulimit -f '.(intdiv($this->guard->getMaxSize(), 512) + 1).' 2> /dev/null; ';
+        if (is_string($command)) {
+            // with exec the process is the command itself, instead of a shell that could not stop it
+            $command = 'exec '.$command;
+            if (null !== $this->guard?->getMaxSize()) {
+                // in blocks of 512 bytes, with one more to be able to know that the limit was exceeded
+                $command = 'ulimit -f '.(intdiv($this->guard->getMaxSize(), 512) + 1).' 2> /dev/null; '.$command;
+            }
         }
 
-        // with exec the process is the command itself, instead of a shell that could not stop it
+        // on Windows it is not possible to read from a pipe without waiting
+        $outputFile = $this->isWindows() ? tmpfile() : null;
         $process = proc_open(
-            $limit.'exec '.$command,
-            [null === $this->input ? ['file', '/dev/null', 'r'] : ['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]],
+            $command,
+            [$this->getInputDescriptor($this->input), $outputFile ?? ['pipe', 'w'], ['redirect', 1]],
             $pipes,
             $directory
         );
@@ -118,7 +186,9 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             fclose($pipes[0]);
         }
 
-        stream_set_blocking($pipes[1], false);
+        if (null === $outputFile) {
+            stream_set_blocking($pipes[1], false);
+        }
         $contents = '';
         $nextCheck = 0;
         $status = ['running' => true, 'exitcode' => -1];
@@ -127,22 +197,24 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             do {
                 $status = proc_get_status($process);
 
-                $read = [$pipes[1]];
-                $write = $except = null;
-                if ($status['running'] && !feof($pipes[1])) {
-                    stream_select($read, $write, $except, 0, 10000);
-                } elseif ($status['running']) {
-                    usleep(10000);
+                if ($status['running']) {
+                    $read = [$pipes[1] ?? null];
+                    $write = $except = null;
+                    if (null === $outputFile && !feof($pipes[1])) {
+                        stream_select($read, $write, $except, 0, 10000);
+                    } else {
+                        usleep(10000);
+                    }
                 }
 
                 // it must be read for the command to continue, but there is no need to keep everything
-                while ('' !== $data = (string) fread($pipes[1], 65536)) {
+                while (null === $outputFile && '' !== $data = (string) fread($pipes[1], 65536)) {
                     $contents = substr($contents.$data, 0, 65536);
                 }
 
                 $start = microtime(true);
                 if ($status['running'] && $start >= $nextCheck) {
-                    $this->guard->checkDirectory();
+                    $this->guard?->checkDirectory();
                     // with many files, avoid spending most of the time on this
                     $nextCheck = microtime(true) + max(0.02, 2 * (microtime(true) - $start));
                 }
@@ -151,16 +223,51 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             if ($status['running']) {
                 proc_terminate($process, 9);
             }
-            fclose($pipes[1]);
+            if (null === $outputFile) {
+                fclose($pipes[1]);
+            }
             proc_close($process);
         }
 
-        $this->guard->checkDirectory();
+        $this->guard?->checkDirectory();
+        if (null !== $outputFile) {
+            $contents = str_replace("\r\n", "\n", $this->readFromStart($outputFile, 65536));
+        }
         if ('' !== $contents) {
             $output = array_merge($output ?? [], explode("\n", rtrim($contents)));
         }
 
         return $status['exitcode'];
+    }
+
+    /**
+     * Reads a file that was written by a process.
+     * @param resource $file   File handler.
+     * @param int|null $length Maximum length.
+     *
+     * @return string
+     */
+    private function readFromStart($file, ?int $length = null): string
+    {
+        // the position is shared with the process, and PHP does not know that it has changed
+        rewind($file);
+
+        return (string) stream_get_contents($file, $length);
+    }
+
+    /**
+     * Gets the descriptor for the input of a process.
+     * @param string|null $input Input, NULL if there is not any.
+     *
+     * @return string[]
+     */
+    private function getInputDescriptor(#[\SensitiveParameter] ?string $input): array
+    {
+        if (null !== $input) {
+            return ['pipe', 'r'];
+        }
+
+        return ['file', $this->isWindows() ? 'NUL' : '/dev/null', 'r'];
     }
 
     /**
@@ -187,26 +294,27 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     }
 
     /**
-     * Executes a command and gets its whole output, exactly as it is.
-     * @param string      $command Command
-     * @param string      $output  Output
-     * @param string|null $input   Input
-     * @param string      $errors  Error output
+     * Executes a command and gets its whole output. Dates are printed in UTC, except on Windows.
+     * @param string|string[] $command Command
+     * @param string          $output  Output
+     * @param string|null     $input   Input
+     * @param string          $errors  Error output
      *
      * @return int Exit code.
      */
     protected function captureCommand(
-        string $command,
+        string|array $command,
         & $output,
         #[\SensitiveParameter] ?string $input = null,
         & $errors = null
     ): int {
+        if (is_string($command)) {
+            $command = 'TZ=UTC '.$command;
+        }
+
+        $outputFile = tmpfile();
         $errorsFile = tmpfile();
-        $process = proc_open($command, [
-            null === $input ? ['file', '/dev/null', 'r'] : ['pipe', 'r'],
-            ['pipe', 'w'],
-            $errorsFile,
-        ], $pipes);
+        $process = proc_open($command, [$this->getInputDescriptor($input), $outputFile, $errorsFile], $pipes);
         if (false === $process) {
             throw new \RuntimeException('Failed to execute the command');
         }
@@ -215,14 +323,26 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             @fwrite($pipes[0], $input);
             fclose($pipes[0]);
         }
-        $output = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
         $code = proc_close($process);
 
-        rewind($errorsFile);
-        $errors = (string) stream_get_contents($errorsFile);
+        $output = $this->readFromStart($outputFile);
+        $errors = $this->readFromStart($errorsFile);
+        if ($this->isWindows()) {
+            $output = str_replace("\r\n", "\n", $output);
+        }
 
         return $code;
+    }
+
+    /**
+     * Normalizes a name printed by a command, as they use the separator of the system.
+     * @param string $name Name.
+     *
+     * @return string
+     */
+    protected function normalizeName(string $name): string
+    {
+        return $this->isWindows() ? str_replace('\\', '/', $name) : $name;
     }
 
     /**
@@ -255,9 +375,9 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      *
      * @throws OperationNotSupportedException If a file cannot be selected without selecting others.
      *
-     * @return resource|null Temporary file, NULL if no files are selected.
+     * @return string|null Path of the file, which must be deleted. NULL if no files are selected.
      */
-    protected function createNamesFile(array $entries, string $target, FormatInterface $format)
+    protected function createNamesFile(array $entries, string $target, FormatInterface $format): ?string
     {
         $names = '';
         foreach ($entries as $entry) {
@@ -280,8 +400,8 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             return null;
         }
 
-        $namesFile = tmpfile();
-        fwrite($namesFile, $names);
+        $namesFile = tempnam(sys_get_temp_dir(), 'distill');
+        file_put_contents($namesFile, $names);
 
         return $namesFile;
     }
@@ -321,14 +441,15 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     }
 
     /**
-     * Parses a date printed by a command, in UTC.
+     * Parses a date printed by a command, in UTC. On Windows they are in the local time of the system, which PHP does
+     * not know.
      * @param string $date Date, which may have decimals, or an empty string.
      *
      * @return \DateTimeImmutable|null
      */
     protected function parseDate(string $date): ?\DateTimeImmutable
     {
-        if (1 !== preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/', $date, $matches)) {
+        if ($this->isWindows() || 1 !== preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/', $date, $matches)) {
             return null;
         }
 

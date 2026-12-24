@@ -106,8 +106,11 @@ class Filesystem
             $this->removeContents($path);
             $removed = @rmdir($path);
         } elseif (file_exists($path) || is_link($path)) {
-            // links to directories are removed with rmdir() on Windows
-            $removed = @unlink($path) || ('\\' === DIRECTORY_SEPARATOR && @rmdir($path));
+            $removed = @unlink($path);
+            if (!$removed && '\\' === DIRECTORY_SEPARATOR) {
+                // on Windows, links to directories are removed with rmdir(), and read-only files cannot be removed
+                $removed = is_link($path) ? @rmdir($path) : @chmod($path, 0666) && @unlink($path);
+            }
         } else {
             return false;
         }
