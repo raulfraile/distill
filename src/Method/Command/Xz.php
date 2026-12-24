@@ -35,7 +35,7 @@ class Xz extends AbstractCommandMethod
         $copiedFile = $target.DIRECTORY_SEPARATOR.basename($file);
         $this->getFilesystem()->copy($file, $copiedFile);
 
-        $command = sprintf("xz -d %s", escapeshellarg($copiedFile));
+        $command = sprintf("xz -d -f %s", escapeshellarg($copiedFile));
 
         $exitCode = $this->executeCommand($command);
 

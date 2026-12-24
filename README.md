@@ -127,7 +127,7 @@ $ distill-cli extract archive.tar.gz path/
 
 ## Contributing
 
-See [CONTRIBUTING](https://github.com/raulfraile/distill/blob/master/CONTRIBUTING.md) file.
+See [CONTRIBUTING](https://github.com/raulfraile/distill/blob/main/CONTRIBUTING.md) file.
 
 
 ## Running the Tests
@@ -153,4 +153,4 @@ Tests for methods that are not available in the system are skipped.
 
 ## License
 
-Distill is released under the MIT License. See the bundled [LICENSE](https://github.com/raulfraile/distill/blob/master/LICENSE) file for details.
+Distill is released under the MIT License. See the bundled [LICENSE](https://github.com/raulfraile/distill/blob/main/LICENSE) file for details.

@@ -35,7 +35,7 @@ class GnuGzip extends AbstractCommandMethod
         $copiedFile = $target.DIRECTORY_SEPARATOR.basename($file);
         $this->getFilesystem()->copy($file, $copiedFile);
 
-        $command = sprintf("gzip -d -N %s", escapeshellarg($copiedFile));
+        $command = sprintf("gzip -d -f -N %s", escapeshellarg($copiedFile));
 
         $exitCode = $this->executeCommand($command);
 
