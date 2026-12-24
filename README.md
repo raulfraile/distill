@@ -24,6 +24,17 @@ Distill requires PHP 8.2 or higher, and has no other dependencies. The formats t
 `shar` files are shell scripts, and extracting them runs whatever they contain. They are not extracted unless you
 call `$distill->enableMethod(\Distill\Method\Command\Unshar::getName())`: only do it with files that you trust.
 
+### Windows
+
+The only commands used on Windows are `7z`, from [7-Zip](https://www.7-zip.org/), and `unrar`, from
+[WinRAR](https://www.win-rar.com/). They are found in their usual directories inside `Program Files`, or in the `PATH`.
+There are some differences with other systems:
+
+* A single file may far exceed `maxSize` before the command is stopped, even reaching its full size, as there is no way
+  to limit the size of the files that a command writes. It is deleted afterwards, and the target is not modified.
+* `modificationDate` is `null` for the entries listed by a command.
+* Files that contain symbolic links may fail, as Windows restricts who can create them.
+
 ## Installation
 
 Install Distill through [Composer](https://getcomposer.org/):

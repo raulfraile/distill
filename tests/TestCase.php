@@ -66,7 +66,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         $this->filesystem = new Filesystem();
         if (null !== $this->temporaryPath) {
-            $this->filesystem->remove($this->temporaryPath);
+            $this->filesystem->removeTemporaryDirectory($this->temporaryPath);
         }
     }
 
@@ -91,9 +91,20 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         return $path;
     }
 
+    /**
+     * Skips a test on Windows.
+     * @param string $reason
+     */
+    protected function skipOnWindows(string $reason): void
+    {
+        if ('\\' === DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('On Windows '.$reason);
+        }
+    }
+
     protected function clearTemporaryPath()
     {
-        $this->filesystem->remove($this->temporaryPath);
+        $this->filesystem->removeTemporaryDirectory($this->temporaryPath);
     }
 
     protected function checkDirectoryFiles($origin, $target)
@@ -173,7 +184,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
                 return implode('', $keys) === file_get_contents($object->getRealPath());
             }
 
-            $key = preg_replace('#^'.preg_quote($directory).'#', '', $object->getPathName());
+            $key = str_replace(DIRECTORY_SEPARATOR, '/', substr($object->getPathName(), strlen($directory)));
 
             if (false === array_key_exists($key, $keys)) {
                 return false;

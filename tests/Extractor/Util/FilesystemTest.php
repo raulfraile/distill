@@ -12,13 +12,21 @@ class FilesystemTest extends TestCase
         $this->createFile('directory/sub/file.txt', 'content');
         $directory = $this->getTemporaryPath().'/directory';
         symlink(dirname($outside), $directory.'/link');
-        symlink('missing', $directory.'/broken');
+        @symlink('missing', $directory.'/broken');
 
         $this->assertTrue($this->filesystem->remove($directory));
 
         $this->assertDirectoryDoesNotExist($directory);
         $this->assertFileExists($outside);
         $this->assertFalse($this->filesystem->remove($directory));
+    }
+
+    public function testReadOnlyFilesAreRemoved()
+    {
+        chmod($this->createFile('directory/file', 'content'), 0444);
+
+        $this->assertTrue($this->filesystem->remove($this->getTemporaryPath().'/directory'));
+        $this->assertDirectoryDoesNotExist($this->getTemporaryPath().'/directory');
     }
 
     public function testRootDirectoryIsNotRemoved()
@@ -30,6 +38,8 @@ class FilesystemTest extends TestCase
 
     public function testCopyDirectoryKeepsLinksPermissionsAndDates()
     {
+        $this->skipOnWindows('there are not Unix permissions');
+
         chmod($this->createFile('source/sub/script.sh', 'content'), 0755);
         touch($this->getTemporaryPath().'/source/sub/script.sh', 1000000000);
         touch($this->getTemporaryPath().'/source/sub', 1100000000);

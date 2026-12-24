@@ -1,5 +1,12 @@
 # Upgrade notes
 
+## From 1.1.0 to 1.1.1
+
+* On Windows, the `7z` and `unrar` commands are now used if 7-Zip and WinRAR are installed.
+* Classes that extend `AbstractCommandMethod` and override `executeCommand()` or `captureCommand()` must accept
+  `string|array $command`. `executeGuardedCommand()` is now `executeProcess()`, and `createNamesFile()` returns the path
+  of a file that must be deleted.
+
 ## From 1.0 to 1.1
 
 * Files with an unknown or wrong extension are now extracted if their format can be detected from the contents. Before,

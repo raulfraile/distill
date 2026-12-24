@@ -46,6 +46,10 @@ class TarExtractorTest extends AbstractMethodTestCase
     #[DataProvider('unsafeMembersProvider')]
     public function testMembersOutsideTheTargetAreRejected(array $members)
     {
+        if (in_array('2', array_column($members, 1), true)) {
+            $this->skipOnWindows('PHP cannot create links to missing or relative files');
+        }
+
         $outside = $this->createFile('outside/file.txt', 'original');
 
         try {
@@ -73,6 +77,8 @@ class TarExtractorTest extends AbstractMethodTestCase
 
     public function testFilesReplaceLinks()
     {
+        $this->skipOnWindows('PHP cannot create links to missing or relative files');
+
         $outside = $this->createFile('outside.txt', 'original');
 
         $target = $this->extractMembers([['a', '2', '../outside.txt', ''], ['a', '0', '', 'new']]);
@@ -84,6 +90,8 @@ class TarExtractorTest extends AbstractMethodTestCase
 
     public function testLinksInsideTheTarget()
     {
+        $this->skipOnWindows('PHP cannot create links to missing or relative files');
+
         $target = $this->extractMembers([
             ['./dir/', '5', '', ''],
             ['./dir/file.txt', '0', '', 'content'],
@@ -269,6 +277,8 @@ class TarExtractorTest extends AbstractMethodTestCase
 
     public function testPermissionsAreLimitedByTheUmask()
     {
+        $this->skipOnWindows('there are not Unix permissions');
+
         $umask = umask(0077);
         try {
             $target = $this->extractMembers([['a', '0', '', 'content']]);
@@ -281,6 +291,8 @@ class TarExtractorTest extends AbstractMethodTestCase
 
     public function testAttributesAreNotChangedThroughLinks()
     {
+        $this->skipOnWindows('PHP cannot create links to missing or relative files');
+
         $outside = dirname($this->createFile('outside/file.txt', 'original'));
         chmod($outside, 0700);
         touch($outside, 1000000000);
