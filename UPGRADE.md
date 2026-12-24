@@ -1,6 +1,6 @@
 # Upgrade notes
 
-## From 1.1 to 1.2
+## From 1.1.0 to 1.1.1
 
 * On Windows, the `7z` and `unrar` commands are now used if 7-Zip and WinRAR are installed.
 * Classes that extend `AbstractCommandMethod` and override `executeCommand()` or `captureCommand()` must accept
