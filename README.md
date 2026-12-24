@@ -1,6 +1,6 @@
 # Distill: Smart compressed files extractor for PHP
 
-[![Build Status](https://secure.travis-ci.org/raulfraile/distill.png)](http://travis-ci.org/raulfraile/distill)
+[![Tests](https://github.com/raulfraile/distill/actions/workflows/tests.yml/badge.svg)](https://github.com/raulfraile/distill/actions/workflows/tests.yml)
 [![Latest Stable Version](https://poser.pugx.org/raulfraile/distill/v/stable.png)](https://packagist.org/packages/raulfraile/distill)
 [![Total Downloads](https://poser.pugx.org/raulfraile/distill/downloads.png)](https://packagist.org/packages/raulfraile/distill)
 [![Latest Unstable Version](https://poser.pugx.org/raulfraile/distill/v/unstable.png)](https://packagist.org/packages/raulfraile/distill)
@@ -14,25 +14,20 @@ Features:
 * Strategy to choose the right file in case there are more than one available format. Strategies can be
 based on minimizing bandwidth or optimizing decompression speed.
 
+## Requirements
+
+Distill requires PHP 8.2 or higher. The formats that can be extracted depend on the PHP extensions
+(`bz2`, `phar`, `rar`, `zip`, `zlib`) and command line tools available in the system.
+
 ## Installation
 
-The recommended way to install Distill is through [Composer](http://packagist.org/about-composer). Require the `raulfraile/distill` package into your `composer.json` file:
+Install Distill through [Composer](https://getcomposer.org/):
 
-[![Latest Stable Version](https://poser.pugx.org/raulfraile/distill/v/stable.png)](https://packagist.org/packages/raulfraile/distill)
-[![Latest Unstable Version](https://poser.pugx.org/raulfraile/distill/v/unstable.png)](https://packagist.org/packages/raulfraile/distill)
-
-
-``` json
-{
-    "require": {
-        "raulfraile/distill": "@stable"
-    }
-}
+```
+$ composer require raulfraile/distill
 ```
 
-**Protip**: you should browse the [raulfraile/distill](https://packagist.org/packages/raulfraile/distill) page to choose a stable version to use, avoid the `@stable` meta constraint.
-
-Otherwise, install the library and setup the autoloader yourself.
+If you are upgrading from a 0.9 version, read the [upgrade notes](UPGRADE.md).
 
 ## Example
 
@@ -40,7 +35,7 @@ Otherwise, install the library and setup the autoloader yourself.
 use Distill\Distill;
 
 $distill = new Distill();
-$distill->extract(__DIR__ . '/../tests/files/file_ok.zip', __DIR__ . '/extract');
+$distill->extract(__DIR__ . '/../tests/Resources/files/file_ok.zip', __DIR__ . '/extract');
 ```
 
 ## Formats
@@ -102,17 +97,19 @@ See [CONTRIBUTING](https://github.com/raulfraile/distill/blob/master/CONTRIBUTIN
 
 ## Running the Tests
 
-Install the [Composer](http://getcomposer.org/) `dev` dependencies:
+Install the [Composer](https://getcomposer.org/) dependencies:
 
 ```
-$ composer install --dev
-``` 
+$ composer install
+```
 
-Then, run the test suite using [PHPUnit](http://phpunit.de/):
+Then, run the test suite using [PHPUnit](https://phpunit.de/):
 
 ```
-$ phpunit
+$ vendor/bin/phpunit
 ```
+
+Tests for methods that are not available in the system are skipped.
 
 ## Credits
 
