@@ -32,7 +32,7 @@ class Filesystem
     }
 
     /**
-     * Copies a file, keeping its permissions.
+     * Copies a file, keeping its permissions and modification date.
      * @param string $source Source file.
      * @param string $target Target file.
      *
@@ -44,7 +44,7 @@ class Filesystem
             throw $this->createException(sprintf('Could not copy "%s" to "%s"', $source, $target));
         }
 
-        @chmod($target, fileperms($source) & 0777);
+        $this->copyAttributes($source, $target);
     }
 
     /**
@@ -66,6 +66,7 @@ class Filesystem
                 $this->symlink(readlink($path), $targetPath);
             } elseif (is_dir($path)) {
                 $this->copyDirectory($path, $targetPath);
+                $this->copyAttributes($path, $targetPath);
             } else {
                 $this->copy($path, $targetPath);
             }
@@ -149,11 +150,21 @@ class Filesystem
         // rename() does not support moving directories across partitions
         if (is_dir($source) && !is_link($source)) {
             $this->copyDirectory($source, $target);
+            $this->copyAttributes($source, $target);
         } else {
             $this->copy($source, $target);
         }
 
         $this->remove($source);
+    }
+
+    private function copyAttributes(string $source, string $target): void
+    {
+        clearstatcache(true, $source);
+        @touch($target, filemtime($source));
+        @chmod($target, fileperms($source) & 0777);
+        // touch() does not always clear the cached date
+        clearstatcache(true, $target);
     }
 
     private function createException(string $message): \RuntimeException

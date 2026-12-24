@@ -23,6 +23,7 @@ Class names, method names and constants have not changed, so most code will keep
   ```
 * The native tar extractor rejects files with members outside the target directory, truncated files, and sparse or
   multi-volume files, which it cannot extract.
+* The native tar extractor restores the permissions, limited by the umask, and the modification dates.
 
 ### Custom formats, methods and strategies
 

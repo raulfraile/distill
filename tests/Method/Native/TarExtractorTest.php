@@ -107,7 +107,7 @@ class TarExtractorTest extends AbstractMethodTestCase
         $tar = '';
         foreach ($members as [$name, $type, $link, $contents]) {
             $format = 'a100a8a8a8a12a12A8a1a100a255';
-            $values = [$name, '0000644', '0000000', '0000000', sprintf('%011o', strlen($contents)), '00000000000'];
+            $values = [$name, '5' === $type ? '0000755' : '0000644', '0000000', '0000000', sprintf('%011o', strlen($contents)), '00000000000'];
             $checksum = array_sum(unpack('C*', pack($format, ...$values, ...['', $type, $link, ''])));
             $tar .= pack($format, ...$values, ...[sprintf("%06o\0", $checksum), $type, $link, '']);
             $tar .= str_pad($contents, (int) ceil(strlen($contents) / 512) * 512, "\0");
@@ -217,5 +217,85 @@ class TarExtractorTest extends AbstractMethodTestCase
 
         $this->expectException(FileCorruptedException::class);
         $this->method->extract($file, $this->getTemporaryPath().'/target', new Format\Simple\Tar());
+    }
+
+    #[DataProvider('tarFormatsProvider')]
+    public function testPermissionsAndDatesAreRestored(string $format)
+    {
+        exec('tar --version 2>&1', $version);
+        if (!str_contains(implode('', $version), 'GNU tar')) {
+            $this->markTestSkipped('GNU tar is not installed');
+        }
+
+        $source = $this->getTemporaryPath().'/source';
+        $target = $this->getTemporaryPath().'/target';
+        $attributes = [
+            'dir/script.sh' => [0755, 1000000000],
+            'dir/private.txt' => [0600, 1100000000],
+            'dir/sub/read-only.txt' => [0444, 1200000000],
+            'dir/sub' => [0555, 1300000000],
+            'dir' => [0750, 1400000000],
+        ];
+        foreach ($attributes as $name => [$mode, $date]) {
+            if (!str_ends_with($name, 'dir') && !str_ends_with($name, 'sub')) {
+                $this->createFile('source/'.$name, 'content');
+            }
+        }
+        foreach ($attributes as $name => [$mode, $date]) {
+            touch($source.'/'.$name, $date);
+            chmod($source.'/'.$name, $mode);
+        }
+
+        $umask = umask(0022);
+        try {
+            $file = $this->getTemporaryPath().'/data.tar';
+            exec(sprintf('tar --format=%s -cf %s -C %s . 2>&1', $format, escapeshellarg($file), escapeshellarg($source)), $output, $code);
+            $this->assertSame(0, $code, implode("\n", $output));
+
+            $this->assertTrue($this->method->extract($file, $target, new Format\Simple\Tar()));
+
+            clearstatcache();
+            foreach ($attributes as $name => [$mode, $date]) {
+                $this->assertSame(decoct($mode), decoct(fileperms($target.'/'.$name) & 07777), $name);
+                $this->assertSame($date, filemtime($target.'/'.$name), $name);
+            }
+        } finally {
+            umask($umask);
+            // allow removing them
+            @chmod($source.'/dir/sub', 0755);
+            @chmod($target.'/dir/sub', 0755);
+        }
+    }
+
+    public function testPermissionsAreLimitedByTheUmask()
+    {
+        $umask = umask(0077);
+        try {
+            $target = $this->extractMembers([['a', '0', '', 'content']]);
+        } finally {
+            umask($umask);
+        }
+
+        $this->assertSame('600', decoct(fileperms($target.'/a') & 07777));
+    }
+
+    public function testAttributesAreNotChangedThroughLinks()
+    {
+        $outside = dirname($this->createFile('outside/file.txt', 'original'));
+        chmod($outside, 0700);
+        touch($outside, 1000000000);
+
+        $this->extractMembers([['a', '2', '../outside', ''], ['a', '5', '', '']]);
+
+        clearstatcache();
+        $this->assertSame('700', decoct(fileperms($outside) & 07777));
+        $this->assertSame(1000000000, filemtime($outside));
+    }
+
+    public function testPaxDatesMayHaveDecimals()
+    {
+        $target = $this->extractMembers([['pax', 'x', '', "22 mtime=1000000000.7\n"], ['a', '0', '', 'content']]);
+
+        $this->assertSame(1000000000, filemtime($target.'/a'));
     }
 }

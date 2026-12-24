@@ -28,9 +28,11 @@ class FilesystemTest extends TestCase
         $this->filesystem->remove('/');
     }
 
-    public function testCopyDirectoryKeepsLinksAndPermissions()
+    public function testCopyDirectoryKeepsLinksPermissionsAndDates()
     {
         chmod($this->createFile('source/sub/script.sh', 'content'), 0755);
+        touch($this->getTemporaryPath().'/source/sub/script.sh', 1000000000);
+        touch($this->getTemporaryPath().'/source/sub', 1100000000);
         symlink('sub/script.sh', $this->getTemporaryPath().'/source/link');
         $target = $this->getTemporaryPath().'/target';
 
@@ -38,6 +40,8 @@ class FilesystemTest extends TestCase
 
         $this->assertStringEqualsFile($target.'/sub/script.sh', 'content');
         $this->assertSame(0755, fileperms($target.'/sub/script.sh') & 0777);
+        $this->assertSame(1000000000, filemtime($target.'/sub/script.sh'));
+        $this->assertSame(1100000000, filemtime($target.'/sub'));
         $this->assertSame('sub/script.sh', readlink($target.'/link'));
     }
 }

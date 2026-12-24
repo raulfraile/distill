@@ -95,11 +95,11 @@ class TarExtractor extends AbstractMethod
 
         $headers = [
             'name' => $this->parseString(substr($data, 0, 100)),
-            'mode' => (int) trim(substr($data, 100, 8)),
-            'owner_id' => (int) trim(substr($data, 108, 8)),
-            'group_id' => (int) trim(substr($data, 116, 8)),
+            'mode' => $this->parseOptionalOctal(substr($data, 100, 8)),
+            'owner_id' => $this->parseOctal(substr($data, 108, 8)),
+            'group_id' => $this->parseOctal(substr($data, 116, 8)),
             'size' => $this->parseOctal(substr($data, 124, 12)),
-            'modification_time' => $this->parseOctal(substr($data, 136, 12)),
+            'modification_time' => $this->parseOptionalOctal(substr($data, 136, 12)),
             'checksum' => trim(substr($data, 148, 8)),
             'type' => ctype_alpha($data[156]) ? $data[156] : (int) $data[156],
             'link' => $this->parseString(substr($data, 157, 100)),
@@ -213,6 +213,15 @@ class TarExtractor extends AbstractMethod
             $fields['size'] = (int) $records['size'];
         }
 
+        if ('' !== ($records['mtime'] ?? '')) {
+            // it may have decimals
+            if (!is_numeric($records['mtime'])) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+
+            $fields['modification_time'] = (int) floor((float) $records['mtime']);
+        }
+
         return $fields;
     }
 
@@ -224,9 +233,20 @@ class TarExtractor extends AbstractMethod
      */
     protected function parseOctal(string $field): int
     {
+        return $this->parseOptionalOctal($field) ?? 0;
+    }
+
+    /**
+     * Parses an octal number from a header field that may not have a value.
+     * @param string $field Header field.
+     *
+     * @return int|null Parsed number, NULL if the field is not a valid octal number.
+     */
+    protected function parseOptionalOctal(string $field): ?int
+    {
         $field = trim($field);
 
-        return 1 === preg_match('/^[0-7]+$/', $field) ? (int) octdec($field) : 0;
+        return 1 === preg_match('/^[0-7]+$/', $field) ? (int) octdec($field) : null;
     }
 
     /**
@@ -332,6 +352,7 @@ class TarExtractor extends AbstractMethod
     protected function extractMembers($fileHandler, string $filename, string $target): void
     {
         $hardlinks = [];
+        $directories = [];
         $globalRecords = [];
         // values for the next member, set by the metadata members before it
         $records = [];
@@ -377,6 +398,7 @@ class TarExtractor extends AbstractMethod
             switch ($fields['type']) {
                 case self::TYPE_DIRECTORY:
                     $this->doExtractDir($location);
+                    $directories[$location] = $fields;
                     break;
                 case self::TYPE_HARD_LINK:
                     $hardlinks[$name] = $fields;
@@ -398,8 +420,10 @@ class TarExtractor extends AbstractMethod
                     if (str_ends_with($name, '/')) {
                         // directory in archives older than the directory type
                         $this->doExtractDir($location);
+                        $directories[$location] = $fields;
                     } else {
                         $this->doExtractFile($location, $this->readBlockData($fileHandler, $fields['size'], $filename));
+                        $this->restoreAttributes($location, $fields);
                     }
             }
         }
@@ -410,6 +434,16 @@ class TarExtractor extends AbstractMethod
                 $this->getLocation($target, (string) $name, $filename),
                 $this->getLocation($target, $fields['link'], $filename)
             );
+        }
+
+        // Extracting files changes the date of their directories, and needs permission to write in them. The
+        // children go first, as the parents may not be accessible afterwards
+        krsort($directories, SORT_STRING);
+        foreach ($directories as $location => $fields) {
+            // the target directory itself belongs to the user
+            if ($location !== $target) {
+                $this->restoreAttributes($location, $fields);
+            }
         }
     }
 
@@ -461,6 +495,31 @@ class TarExtractor extends AbstractMethod
         if (false === file_put_contents($location, $contents)) {
             throw new \RuntimeException(sprintf('Failed to write "%s"', $location));
         }
+    }
+
+    /**
+     * Restores the permissions, limited by the umask, and the modification date.
+     * @param string $location Location of a file or directory.
+     * @param array  $fields   Member fields.
+     */
+    protected function restoreAttributes(string $location, array $fields): void
+    {
+        // never change what a link points to
+        if (is_link($location)) {
+            return;
+        }
+
+        if (null !== $fields['modification_time']) {
+            @touch($location, $fields['modification_time']);
+        }
+
+        if (null !== $fields['mode']) {
+            // without the setuid, setgid and sticky bits
+            @chmod($location, $fields['mode'] & 0777 & ~umask());
+        }
+
+        // touch() does not always clear the cached date
+        clearstatcache(true, $location);
     }
 
     protected function doExtractDir(string $location): void
