@@ -119,4 +119,103 @@ class TarExtractorTest extends AbstractMethodTestCase
 
         return $target;
     }
+
+    #[DataProvider('tarFormatsProvider')]
+    public function testLongNames(string $format)
+    {
+        exec('tar --version 2>&1', $version);
+        if (!str_contains(implode('', $version), 'GNU tar')) {
+            $this->markTestSkipped('GNU tar is not installed');
+        }
+
+        $directory = str_repeat('d', 90);
+        $names = [
+            'short.txt',
+            ' spaces ',
+            // fills the whole field, without a NUL character at the end
+            str_repeat('n', 100),
+            $directory.'/'.str_repeat('f', 60).'.txt',
+        ];
+        if ('ustar' !== $format) {
+            $names[] = $directory.'/'.str_repeat('g', 200).'-ñ.txt';
+        }
+
+        foreach ($names as $name) {
+            $this->createFile('source/'.$name, 'contents of '.$name);
+        }
+
+        $links = ['short-link' => 'short.txt'];
+        if ('ustar' !== $format) {
+            $links[str_repeat('l', 150)] = $names[3];
+        }
+        foreach ($links as $link => $origin) {
+            symlink($origin, $this->getTemporaryPath().'/source/'.$link);
+        }
+
+        $file = $this->getTemporaryPath().'/data.tar';
+        exec(sprintf('tar --format=%s -cf %s -C %s . 2>&1', $format, escapeshellarg($file), escapeshellarg($this->getTemporaryPath().'/source')), $output, $code);
+        $this->assertSame(0, $code, implode("\n", $output));
+
+        $target = $this->getTemporaryPath().'/target';
+        $this->assertTrue($this->method->extract($file, $target, new Format\Simple\Tar()));
+
+        foreach ($names as $name) {
+            $this->assertStringEqualsFile($target.'/'.$name, 'contents of '.$name);
+        }
+        foreach ($links as $link => $origin) {
+            $this->assertSame($origin, readlink($target.'/'.$link));
+        }
+        // there must not be anything else
+        $this->assertSame(scandir($this->getTemporaryPath().'/source'), scandir($target));
+        $this->assertSame(scandir($this->getTemporaryPath().'/source/'.$directory), scandir($target.'/'.$directory));
+    }
+
+    public static function tarFormatsProvider(): array
+    {
+        return ['ustar' => ['ustar'], 'gnu' => ['gnu'], 'pax' => ['pax']];
+    }
+
+    public function testMetadataOnlyAffectsTheNextMember()
+    {
+        $target = $this->extractMembers([
+            ['global', 'g', '', "11 size=99\n8 size=\n"],
+            ['pax', 'x', '', "18 path=long-name\n"],
+            ['a', '0', '', 'first'],
+            ['b', '0', '', 'second'],
+            ['volume', 'V', '', ''],
+        ]);
+
+        $this->assertSame(['.', '..', 'b', 'long-name'], scandir($target));
+        $this->assertStringEqualsFile($target.'/long-name', 'first');
+    }
+
+    #[DataProvider('invalidMembersProvider')]
+    public function testInvalidMembersAreRejected(array $members)
+    {
+        $this->expectException(FileCorruptedException::class);
+
+        $this->extractMembers($members);
+    }
+
+    public static function invalidMembersProvider(): array
+    {
+        return [
+            'pax path outside the target' => [[['pax', 'x', '', "19 path=../../evil\n"], ['a', '0', '', 'evil']]],
+            'long name outside the target' => [[['././@LongLink', 'L', '', "../../evil\0"], ['a', '0', '', 'evil']]],
+            'pax record without length' => [[['pax', 'x', '', "path=a\n"], ['a', '0', '', '']]],
+            'pax record with a wrong length' => [[['pax', 'x', '', "99 path=a\n"], ['a', '0', '', '']]],
+            'pax record with zero length' => [[['pax', 'x', '', "0 path=a\n"], ['a', '0', '', '']]],
+            'sparse file' => [[['a', 'S', '', 'content']]],
+            'pax sparse file' => [[['pax', 'x', '', "22 GNU.sparse.major=1\n"], ['a', '0', '', 'content']]],
+        ];
+    }
+
+    public function testTruncatedFileThrowsException()
+    {
+        $contents = file_get_contents($this->filesPath.'file_ok_no_dirs.tar');
+        $file = $this->createFile('data.tar', substr($contents, 0, 512 + 5));
+
+        $this->expectException(FileCorruptedException::class);
+        $this->method->extract($file, $this->getTemporaryPath().'/target', new Format\Simple\Tar());
+    }
 }

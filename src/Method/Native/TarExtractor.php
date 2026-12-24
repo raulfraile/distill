@@ -35,6 +35,17 @@ class TarExtractor extends AbstractMethod
     const TYPE_FIFO = 6;
     const TYPE_CONTIGUOUS_FILE = 7;
 
+    // GNU extensions
+    const TYPE_GNU_LONG_NAME = 'L';
+    const TYPE_GNU_LONG_LINK = 'K';
+    const TYPE_GNU_SPARSE = 'S';
+    const TYPE_GNU_MULTI_VOLUME = 'M';
+    const TYPE_GNU_VOLUME_HEADER = 'V';
+
+    // POSIX (pax) extensions
+    const TYPE_PAX_HEADER = 'x';
+    const TYPE_PAX_GLOBAL_HEADER = 'g';
+
     const SIZE_HEADER_BLOCK = 512;
 
     /**
@@ -83,15 +94,15 @@ class TarExtractor extends AbstractMethod
         }
 
         $headers = [
-            'name' => trim(substr($data, 0, 100)),
+            'name' => $this->parseString(substr($data, 0, 100)),
             'mode' => (int) trim(substr($data, 100, 8)),
             'owner_id' => (int) trim(substr($data, 108, 8)),
             'group_id' => (int) trim(substr($data, 116, 8)),
             'size' => $this->parseOctal(substr($data, 124, 12)),
             'modification_time' => $this->parseOctal(substr($data, 136, 12)),
             'checksum' => trim(substr($data, 148, 8)),
-            'type' => (int) trim(substr($data, 156, 1)),
-            'link' => trim(substr($data, 157, 100)),
+            'type' => ctype_alpha($data[156]) ? $data[156] : (int) $data[156],
+            'link' => $this->parseString(substr($data, 157, 100)),
         ];
 
         // UStar format (Uniform Standard Tape ARchive)
@@ -101,9 +112,14 @@ class TarExtractor extends AbstractMethod
                 'owner_name' => trim(substr($data, 265, 32)),
                 'group_name' => trim(substr($data, 297, 32)),
                 'device_major' => trim(substr($data, 329, 8)),
-                'device_minor' => trim(substr($data, 237, 8)),
-                'filename_prefix' => trim(substr($data, 345, 155)),
+                'device_minor' => trim(substr($data, 337, 8)),
+                'filename_prefix' => $this->parseString(substr($data, 345, 155)),
             ];
+        }
+
+        // the old GNU format, with "ustar  " as magic, uses the prefix field for something else
+        if ("ustar\0" === substr($data, 257, 6) && '' !== $headers['ustar']['filename_prefix']) {
+            $headers['name'] = $headers['ustar']['filename_prefix'].'/'.$headers['name'];
         }
 
         if (0 === $headers['size'] && '' === $headers['name']) {
@@ -118,6 +134,86 @@ class TarExtractor extends AbstractMethod
         $headers['is_valid_checksum'] = $computedChecksum === $this->parseOctal($headers['checksum']);
 
         return $headers;
+    }
+
+    /**
+     * Parses a string from a header field, which ends with a NUL character unless it fills the whole field.
+     * @param string $field Header field.
+     *
+     * @return string
+     */
+    protected function parseString(string $field): string
+    {
+        return explode("\0", $field, 2)[0];
+    }
+
+    /**
+     * Parses the records of a pax header. Each one has the format "length key=value\n".
+     * @param string $data     Header data.
+     * @param string $filename Archive file name.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException
+     *
+     * @return string[] Values, by key.
+     */
+    protected function parsePaxRecords(string $data, string $filename): array
+    {
+        $records = [];
+        while ('' !== $data) {
+            if (1 !== preg_match('/^(\d{1,9}) /', $data, $matches)) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+
+            // the length includes itself, the space and the line break
+            $record = substr($data, 0, (int) $matches[1]);
+            $parts = explode('=', substr($record, strlen($matches[0]), -1), 2);
+            if (strlen($record) !== (int) $matches[1] || !str_ends_with($record, "\n") || 2 !== count($parts)) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+
+            $records[$parts[0]] = $parts[1];
+            $data = substr($data, strlen($record));
+        }
+
+        return $records;
+    }
+
+    /**
+     * Applies the values of the pax headers to a member. An empty value means that the header is ignored.
+     * @param array    $fields   Member fields.
+     * @param string[] $records  Pax records.
+     * @param string   $filename Archive file name.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException
+     *
+     * @return array Member fields.
+     */
+    protected function applyPaxRecords(array $fields, array $records, string $filename): array
+    {
+        foreach (array_keys($records) as $key) {
+            if (str_starts_with((string) $key, 'GNU.sparse.')) {
+                // extracting it as a regular file would write wrong contents
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+        }
+
+        if ('' !== ($records['path'] ?? '')) {
+            $fields['name'] = $records['path'];
+        }
+
+        if ('' !== ($records['linkpath'] ?? '')) {
+            $fields['link'] = $records['linkpath'];
+        }
+
+        if ('' !== ($records['size'] ?? '')) {
+            if (!ctype_digit($records['size'])) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+
+            $fields['size'] = (int) $records['size'];
+        }
+
+        return $fields;
     }
 
     /**
@@ -164,11 +260,16 @@ class TarExtractor extends AbstractMethod
      *
      * @return string Block contents.
      */
-    protected function readBlockData($fileHandler, int $size): string
+    protected function readBlockData($fileHandler, int $size, string $filename): string
     {
+        // fread() does not accept a length of zero
+        $data = $size > 0 ? fread($fileHandler, $size) : '';
+        if (false === $data || strlen($data) !== $size) {
+            throw new Exception\IO\Input\FileCorruptedException($filename);
+        }
+
         // data is padded to fill whole blocks
         $padding = (self::SIZE_HEADER_BLOCK - ($size % self::SIZE_HEADER_BLOCK)) % self::SIZE_HEADER_BLOCK;
-        $data = fread($fileHandler, $size);
         fseek($fileHandler, $padding, SEEK_CUR);
 
         return $data;
@@ -209,8 +310,31 @@ class TarExtractor extends AbstractMethod
      */
     protected function extractTarFile(string $filename, string $target): bool
     {
-        $fileHandler = fopen($filename, 'r');
+        $fileHandler = fopen($filename, 'rb');
+
+        try {
+            $this->extractMembers($fileHandler, $filename, $target);
+        } finally {
+            fclose($fileHandler);
+        }
+
+        return true;
+    }
+
+    /**
+     * Extracts all the members.
+     * @param resource $fileHandler File handler.
+     * @param string   $filename    Archive file name.
+     * @param string   $target      Target directory.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException
+     */
+    protected function extractMembers($fileHandler, string $filename, string $target): void
+    {
         $hardlinks = [];
+        $globalRecords = [];
+        // values for the next member, set by the metadata members before it
+        $records = [];
 
         while (false === $this->isEof($fileHandler)) {
             $fields = $this->readBlockHeader($fileHandler, $filename);
@@ -224,14 +348,33 @@ class TarExtractor extends AbstractMethod
                 throw new Exception\IO\Input\FileCorruptedException($filename);
             }
 
-            $name = $fields['name'];
-            $type = $fields['type'];
+            // metadata members
+            switch ($fields['type']) {
+                case self::TYPE_GNU_LONG_NAME:
+                    $records['path'] = $this->parseString($this->readBlockData($fileHandler, $fields['size'], $filename));
+                    continue 2;
+                case self::TYPE_GNU_LONG_LINK:
+                    $records['linkpath'] = $this->parseString($this->readBlockData($fileHandler, $fields['size'], $filename));
+                    continue 2;
+                case self::TYPE_PAX_HEADER:
+                    $data = $this->readBlockData($fileHandler, $fields['size'], $filename);
+                    $records = array_replace($records, $this->parsePaxRecords($data, $filename));
+                    continue 2;
+                case self::TYPE_PAX_GLOBAL_HEADER:
+                    $data = $this->readBlockData($fileHandler, $fields['size'], $filename);
+                    $globalRecords = array_replace($globalRecords, $this->parsePaxRecords($data, $filename));
+                    continue 2;
+                case self::TYPE_GNU_VOLUME_HEADER:
+                    continue 2;
+            }
 
+            $fields = $this->applyPaxRecords($fields, array_replace($globalRecords, $records), $filename);
+            $records = [];
+
+            $name = $fields['name'];
             $location = $this->getLocation($target, $name, $filename);
-            switch ($type) {
-                case self::TYPE_FILE:
-                    $this->doExtractFile($location, $fields, $fileHandler);
-                    break;
+
+            switch ($fields['type']) {
                 case self::TYPE_DIRECTORY:
                     $this->doExtractDir($location);
                     break;
@@ -241,6 +384,23 @@ class TarExtractor extends AbstractMethod
                 case self::TYPE_SYMBOLIC_LINK:
                     $this->doExtractSymLink($location, $fields);
                     break;
+                case self::TYPE_CHARACTER_SPECIAL:
+                case self::TYPE_BLOCK_SPECIAL:
+                case self::TYPE_FIFO:
+                    // not supported, they do not have any data
+                    break;
+                case self::TYPE_GNU_SPARSE:
+                case self::TYPE_GNU_MULTI_VOLUME:
+                    // extracting it as a regular file would write wrong contents
+                    throw new Exception\IO\Input\FileCorruptedException($filename);
+                default:
+                    // POSIX: unknown types must be extracted as regular files
+                    if (str_ends_with($name, '/')) {
+                        // directory in archives older than the directory type
+                        $this->doExtractDir($location);
+                    } else {
+                        $this->doExtractFile($location, $this->readBlockData($fileHandler, $fields['size'], $filename));
+                    }
             }
         }
 
@@ -251,10 +411,6 @@ class TarExtractor extends AbstractMethod
                 $this->getLocation($target, $fields['link'], $filename)
             );
         }
-
-        fclose($fileHandler);
-
-        return true;
     }
 
     /**
@@ -298,15 +454,12 @@ class TarExtractor extends AbstractMethod
         }
     }
 
-    protected function doExtractFile(string $location, array $fields, $fileHandler): void
+    protected function doExtractFile(string $location, string $contents): void
     {
         $this->prepareLocation($location);
 
-        $size = $fields['size'];
-        if (0 !== $size) {
-            file_put_contents($location, $this->readBlockData($fileHandler, $size));
-        } else {
-            touch($location);
+        if (false === file_put_contents($location, $contents)) {
+            throw new \RuntimeException(sprintf('Failed to write "%s"', $location));
         }
     }
 
