@@ -37,7 +37,8 @@ class GnuTar extends AbstractCommandMethod
         Format\Composed\TarZst::class => ['--zstd', ['zstd']],
         Format\Composed\TarLzma::class => ['--lzma', ['lzma', 'xz']],
         Format\Composed\TarLz::class => ['--lzip', ['lzip']],
-        Format\Composed\TarZ::class => ['-Z', ['compress', 'gzip']],
+        // gzip can read them, and it is more common than the compress command that -Z needs
+        Format\Composed\TarZ::class => ['--use-compress-program=gzip', ['gzip']],
     ];
 
     /**
