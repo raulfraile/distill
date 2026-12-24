@@ -227,7 +227,7 @@ class TarExtractor extends AbstractMethod
             $name = $fields['name'];
             $type = $fields['type'];
 
-            $location = $target . DIRECTORY_SEPARATOR . $name;
+            $location = $this->getLocation($target, $name, $filename);
             switch ($type) {
                 case self::TYPE_FILE:
                     $this->doExtractFile($location, $fields, $fileHandler);
@@ -236,7 +236,7 @@ class TarExtractor extends AbstractMethod
                     $this->doExtractDir($location);
                     break;
                 case self::TYPE_HARD_LINK:
-                    $hardlinks[$location] = $fields;
+                    $hardlinks[$name] = $fields;
                     break;
                 case self::TYPE_SYMBOLIC_LINK:
                     $this->doExtractSymLink($location, $fields);
@@ -245,8 +245,11 @@ class TarExtractor extends AbstractMethod
         }
 
         // This should be done after extract all the files
-        foreach ($hardlinks as $location => $fields) {
-            $this->doExtractHardLink($location, $fields, $target);
+        foreach ($hardlinks as $name => $fields) {
+            $this->doExtractHardLink(
+                $this->getLocation($target, (string) $name, $filename),
+                $this->getLocation($target, $fields['link'], $filename)
+            );
         }
 
         fclose($fileHandler);
@@ -254,15 +257,56 @@ class TarExtractor extends AbstractMethod
         return true;
     }
 
-    protected function doExtractFile(string $location, array $fields, $fileHandler): void
+    /**
+     * Gets the location of an archive member, making sure that it is inside the target directory.
+     * @param string $target   Target directory.
+     * @param string $name     Name of the member.
+     * @param string $filename Archive file name.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException When it is outside the target directory.
+     *
+     * @return string
+     */
+    protected function getLocation(string $target, string $name, string $filename): string
+    {
+        $parts = preg_split('\\' === DIRECTORY_SEPARATOR ? '#[/\\\\]#' : '#/#', $name);
+        $location = $target;
+
+        foreach (array_values(array_diff($parts, ['', '.'])) as $i => $part) {
+            // a previous link could point anywhere, so it cannot be used as a directory
+            if ('..' === $part || ($i > 0 && is_link($location))) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+
+            $location .= DIRECTORY_SEPARATOR.$part;
+        }
+
+        return $location;
+    }
+
+    /**
+     * Creates the parent directory and removes any previous file or link, so it is replaced
+     * instead of writing to the file that it links to.
+     * @param string $location Location of a file or link.
+     */
+    protected function prepareLocation(string $location): void
     {
         $this->getFilesystem()->mkdir(dirname($location));
+
+        if (is_link($location) || is_file($location)) {
+            $this->getFilesystem()->remove($location);
+        }
+    }
+
+    protected function doExtractFile(string $location, array $fields, $fileHandler): void
+    {
+        $this->prepareLocation($location);
 
         $size = $fields['size'];
         if (0 !== $size) {
             file_put_contents($location, $this->readBlockData($fileHandler, $size));
         } else {
-            $this->getFilesystem()->touch($location);
+            touch($location);
         }
     }
 
@@ -271,9 +315,9 @@ class TarExtractor extends AbstractMethod
         $this->getFilesystem()->mkdir($location);
     }
 
-    protected function doExtractHardLink(string $location, array $fields, string $target): void
+    protected function doExtractHardLink(string $location, string $origin): void
     {
-        $origin = $target . DIRECTORY_SEPARATOR . $fields['link'];
+        $this->prepareLocation($location);
 
         $onWindows = strtoupper(substr(php_uname('s'), 0, 3)) === 'WIN';
         if ($onWindows) {
@@ -290,7 +334,8 @@ class TarExtractor extends AbstractMethod
 
     protected function doExtractSymLink(string $location, array $fields): void
     {
-        $this->getFilesystem()->symlink($fields['link'], $location, true);
+        $this->prepareLocation($location);
+        $this->getFilesystem()->symlink($fields['link'], $location);
     }
 
     /**

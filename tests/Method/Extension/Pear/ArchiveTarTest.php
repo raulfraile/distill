@@ -10,7 +10,7 @@ class ArchiveTarTest extends AbstractMethodTestCase
 {
     public function setUp(): void
     {
-        if (!class_exists('\\ArchiveTar')) {
+        if (!class_exists('\\Archive_Tar')) {
             $this->markTestSkipped('Archive_Tar not installed');
         }
 

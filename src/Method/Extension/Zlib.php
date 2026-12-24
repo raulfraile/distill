@@ -108,25 +108,10 @@ class Zlib extends AbstractMethod
             return null;
         }
 
-        fseek($fileHandler, 3);
-        $flags = fread($fileHandler, 1);
-
-        $name = '';
-
         try {
-            if ('' !== $flags && 0 !== (ord($flags) & FileHeader::FLAGS_NAME)) {
-                fseek($fileHandler, 6, SEEK_CUR);
-                $name = FileHeader::readString($fileHandler);
-            }
-        } catch (\UnexpectedValueException $e) {
-            throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH, 0, $e);
+            return FileHeader::createFromResource($file, $fileHandler)->getSafeOriginalFilename();
         } finally {
             fclose($fileHandler);
         }
-
-        // the stored name must not be able to point outside the target directory
-        $name = basename($name);
-
-        return '' === $name ? null : $name;
     }
 }

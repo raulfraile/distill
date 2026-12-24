@@ -116,14 +116,22 @@ class GzipExtractor extends AbstractMethod
         $fileHandler = fopen($filename, 'rb');
 
         try {
-            $fileHeader = FileHeader::createFromResource($filename, $fileHandler);
-            $result = $this->uncompressBlocks($fileHandler);
+            // a file may contain several members, one after the other
+            $outputFilename = null;
+            $result = '';
+            do {
+                $fileHeader = FileHeader::createFromResource($filename, $fileHandler);
+                $outputFilename ??= $fileHeader->getSafeOriginalFilename();
+                $contents = $this->uncompressBlocks($fileHandler);
 
-            // check crc32
-            $footer = unpack('Vcrc/Visize', $this->readBytes($fileHandler, 8));
-            if ($footer['crc'] !== crc32($result)) {
-                throw new Exception\IO\Input\FileCorruptedException($filename);
-            }
+                // check crc32
+                $footer = unpack('Vcrc/Visize', FileHeader::readBytes($fileHandler, 8));
+                if ($footer['crc'] !== crc32($contents)) {
+                    throw new Exception\IO\Input\FileCorruptedException($filename);
+                }
+
+                $result .= $contents;
+            } while ($this->hasMoreMembers($fileHandler));
         } catch (\UnexpectedValueException $e) {
             throw new Exception\IO\Input\FileCorruptedException($filename, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH, 0, $e);
         } finally {
@@ -131,11 +139,7 @@ class GzipExtractor extends AbstractMethod
         }
 
         // write file
-        // the stored name must not be able to point outside the target directory
-        $outputFilename = basename((string) $fileHeader->getOriginalFilename());
-        if ('' === $outputFilename) {
-            $outputFilename = pathinfo($filename, PATHINFO_FILENAME);
-        }
+        $outputFilename ??= pathinfo($filename, PATHINFO_FILENAME);
         $location = $target.DIRECTORY_SEPARATOR.$outputFilename;
         file_put_contents($location, $result);
 
@@ -161,10 +165,11 @@ class GzipExtractor extends AbstractMethod
             $compressionType = $bitReader->read(2);
 
             if (self::COMPRESSION_TYPE_NON_COMPRESSED === $compressionType) {
-                // no compression
-                $data = unpack("vlength/vlengthOneComplement", $this->readBytes($fileHandler, 4));
+                // no compression, starts at the next byte
+                $bitReader->alignToByte();
+                $data = unpack("vlength/vlengthOneComplement", FileHeader::readBytes($fileHandler, 4));
 
-                $result .= $this->readBytes($fileHandler, $data['length']);
+                $result .= FileHeader::readBytes($fileHandler, $data['length']);
 
                 continue;
             }
@@ -185,23 +190,19 @@ class GzipExtractor extends AbstractMethod
     }
 
     /**
-     * Reads an exact number of bytes.
-     * @param resource $fileHandler File handler.
-     * @param int      $length      Number of bytes.
+     * Checks whether there is another member after the current one.
+     * @param resource $fileHandler File handler, placed after a member.
      *
-     * @throws \UnexpectedValueException When there are not enough bytes.
-     *
-     * @return string
+     * @return bool
      */
-    protected function readBytes($fileHandler, int $length): string
+    protected function hasMoreMembers($fileHandler): bool
     {
-        // fread() does not accept a length of zero
-        $data = $length > 0 ? fread($fileHandler, $length) : '';
-        if (false === $data || strlen($data) !== $length) {
-            throw new \UnexpectedValueException('Unexpected end of file');
-        }
+        $position = ftell($fileHandler);
+        $magicNumber = fread($fileHandler, 2);
+        fseek($fileHandler, $position);
 
-        return $data;
+        // as gzip does, ignore anything else that may be at the end of the file
+        return "\x1f\x8b" === $magicNumber;
     }
 
     /**

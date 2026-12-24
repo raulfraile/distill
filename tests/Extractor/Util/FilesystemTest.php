@@ -1,0 +1,43 @@
+<?php
+
+namespace Distill\Tests\Extractor\Util;
+
+use Distill\Tests\TestCase;
+
+class FilesystemTest extends TestCase
+{
+    public function testRemoveDoesNotFollowLinks()
+    {
+        $outside = $this->createFile('outside/file.txt', 'content');
+        $this->createFile('directory/sub/file.txt', 'content');
+        $directory = $this->getTemporaryPath().'/directory';
+        symlink(dirname($outside), $directory.'/link');
+        symlink('missing', $directory.'/broken');
+
+        $this->assertTrue($this->filesystem->remove($directory));
+
+        $this->assertDirectoryDoesNotExist($directory);
+        $this->assertFileExists($outside);
+        $this->assertFalse($this->filesystem->remove($directory));
+    }
+
+    public function testRootDirectoryIsNotRemoved()
+    {
+        $this->expectException(\RuntimeException::class);
+
+        $this->filesystem->remove('/');
+    }
+
+    public function testCopyDirectoryKeepsLinksAndPermissions()
+    {
+        chmod($this->createFile('source/sub/script.sh', 'content'), 0755);
+        symlink('sub/script.sh', $this->getTemporaryPath().'/source/link');
+        $target = $this->getTemporaryPath().'/target';
+
+        $this->filesystem->copyDirectory($this->getTemporaryPath().'/source', $target);
+
+        $this->assertStringEqualsFile($target.'/sub/script.sh', 'content');
+        $this->assertSame(0755, fileperms($target.'/sub/script.sh') & 0777);
+        $this->assertSame('sub/script.sh', readlink($target.'/link'));
+    }
+}

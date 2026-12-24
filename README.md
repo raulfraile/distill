@@ -19,6 +19,9 @@ based on minimizing bandwidth or optimizing decompression speed.
 Distill requires PHP 8.2 or higher. The formats that can be extracted depend on the PHP extensions
 (`bz2`, `phar`, `rar`, `zip`, `zlib`) and command line tools available in the system.
 
+`shar` files are shell scripts, and extracting them runs whatever they contain. They are not extracted unless you
+call `$distill->enableMethod(\Distill\Method\Command\Unshar::getName())`: only do it with files that you trust.
+
 ## Installation
 
 Install Distill through [Composer](https://getcomposer.org/):

@@ -15,7 +15,7 @@ namespace Distill\Method;
 
 use Distill\Format\FormatInterface;
 use Distill\Exception;
-use Symfony\Component\Filesystem\Filesystem;
+use Distill\Extractor\Util\Filesystem;
 
 abstract class AbstractMethod implements MethodInterface
 {

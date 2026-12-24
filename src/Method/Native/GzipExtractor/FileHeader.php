@@ -95,13 +95,18 @@ class FileHeader
      */
     public static function createFromResource(string $filename, $fileHandler): self
     {
+        try {
+            return self::readHeader($filename, $fileHandler);
+        } catch (\UnexpectedValueException $e) {
+            throw new FileCorruptedException($filename, FileCorruptedException::SEVERITY_HIGH, 0, $e);
+        }
+    }
+
+    private static function readHeader(string $filename, $fileHandler): self
+    {
         $header = new FileHeader();
 
-        $rawHeader = fread($fileHandler, 10);
-        if (false === $rawHeader || 10 !== strlen($rawHeader)) {
-            throw new FileCorruptedException($filename);
-        }
-
+        $rawHeader = self::readBytes($fileHandler, 10);
         $data = unpack("nmagicNumber/C1compressionMethod/C1flags/LmodificationTime/C1extraFlags/C1os", $rawHeader);
 
         // check magic number and compression method
@@ -119,11 +124,16 @@ class FileHeader
 
         // if FLG.FEXTRA set
         if (($header->getFlags() & self::FLAGS_EXTRA) === self::FLAGS_EXTRA) {
-            $extraFieldData = unpack("C2subfield/vlength", fread($fileHandler, 10));
+            $length = unpack('v', self::readBytes($fileHandler, 2))[1];
+            $extra = self::readBytes($fileHandler, $length);
 
-            $header
-                ->setExtraSubfields($extraFieldData['subfield1'], $extraFieldData['subfield2'])
-                ->setExtraData(fread($fileHandler, $extraFieldData['length']));
+            // there may be more subfields, only the first one is kept
+            if ($length >= 4) {
+                $subfield = unpack('C2id/vlength', $extra);
+                $header
+                    ->setExtraSubfields($subfield['id1'], $subfield['id2'])
+                    ->setExtraData(substr($extra, 4, $subfield['length']));
+            }
         }
 
         // if FLG.FNAME set
@@ -138,11 +148,31 @@ class FileHeader
 
         // if FLG.FHCRC set
         if (($header->getFlags() & self::FLAGS_HCRC) === self::FLAGS_HCRC) {
-            $crcData = unpack('vcrc', fread($fileHandler, 2));
+            $crcData = unpack('vcrc', self::readBytes($fileHandler, 2));
             $header->setCrc16($crcData['crc']);
         }
 
         return $header;
+    }
+
+    /**
+     * Reads an exact number of bytes.
+     * @param resource $fileHandler File handler.
+     * @param int      $length      Number of bytes.
+     *
+     * @throws \UnexpectedValueException When there are not enough bytes.
+     *
+     * @return string
+     */
+    public static function readBytes($fileHandler, int $length): string
+    {
+        // fread() does not accept a length of zero
+        $data = $length > 0 ? fread($fileHandler, $length) : '';
+        if (false === $data || strlen($data) !== $length) {
+            throw new \UnexpectedValueException('Unexpected end of file');
+        }
+
+        return $data;
     }
 
     /**
@@ -325,6 +355,18 @@ class FileHeader
     public function getOriginalFilename(): ?string
     {
         return $this->originalFilename;
+    }
+
+    /**
+     * Gets the original filename without any path, so it cannot point outside the target directory.
+     *
+     * @return string|null Filename, NULL if there is no usable name.
+     */
+    public function getSafeOriginalFilename(): ?string
+    {
+        $name = basename((string) $this->originalFilename);
+
+        return in_array($name, ['', '.', '..'], true) ? null : $name;
     }
 
     /**

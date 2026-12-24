@@ -49,11 +49,37 @@ class ZlibTest extends AbstractMethodTestCase
      */
     protected function extractGzContents(string $contents): array
     {
-        $this->filesystem->dumpFile($this->getTemporaryPath().'/data.txt.gz', $contents);
+        $file = $this->createFile('data.txt.gz', $contents);
         $target = $this->getTemporaryPath().'/target';
 
-        $this->assertTrue($this->method->extract($this->getTemporaryPath().'/data.txt.gz', $target, new Format\Simple\Gz()));
+        $this->assertTrue($this->method->extract($file, $target, new Format\Simple\Gz()));
 
         return array_values(array_diff(scandir($target), ['.', '..']));
+    }
+
+    public function testExtraHeaderFieldsAreSkipped()
+    {
+        // FEXTRA and FNAME flags, with two subfields
+        $extra = "AB\x02\x00xx"."CD\x01\x00y";
+        $contents = "\x1f\x8b\x08\x0c".str_repeat("\0", 6).pack('v', strlen($extra)).$extra."name.txt\0".substr(gzencode('content'), 10);
+
+        $this->assertSame(['name.txt'], $this->extractGzContents($contents));
+        $this->assertSame('content', file_get_contents($this->getTemporaryPath().'/target/name.txt'));
+    }
+
+    public function testSeveralMembers()
+    {
+        $this->extractGzContents(gzencode('first,').gzencode('second'));
+
+        $this->assertSame('first,second', file_get_contents($this->getTemporaryPath().'/target/data.txt'));
+    }
+
+    public function testSeveralStoredBlocks()
+    {
+        // each stored block has 65535 bytes at most
+        $contents = str_repeat('0123456789', 20000);
+        $this->extractGzContents(gzencode($contents, 0));
+
+        $this->assertSame(md5($contents), md5_file($this->getTemporaryPath().'/target/data.txt'));
     }
 }

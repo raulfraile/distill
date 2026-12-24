@@ -2,11 +2,9 @@
 
 namespace Distill\Tests;
 
+use Distill\Extractor\Util\Filesystem;
 use Distill\Format\FormatInterface;
 use Distill\Method\MethodInterface;
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Finder\Finder;
-use Symfony\Component\Finder\SplFileInfo;
 
 abstract class TestCase extends \PHPUnit\Framework\TestCase
 {
@@ -37,44 +35,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         $this->filesPath = __DIR__ . '/Resources/files/';
 
-        // formats
-        $this->allFormats = [];
-
-        $finder = new Finder();
-        $finder
-            ->files()
-            ->in(__DIR__ . '/../src/Format')
-            ->name('*.php')
-            ->depth('== 1');
-
-        foreach ($finder as $file) {
-            /** @var SplFileInfo $file */
-
-            $className = 'Distill\\Format\\' . str_replace('/', '\\', preg_replace('/\.php$/', '', $file->getRelativePathname()));
-
-            $this->allFormats[] = new $className();
-        }
-
-        // methods
-        $this->allMethods = [];
-
-        $finder = new Finder();
-        $finder
-            ->files()
-            ->in(__DIR__ . '/../src/Method')
-            ->name('*.php')
-            ->notName('Abstract*')
-            ->notName('*Interface*')
-            ->notPath('/.*\/GzipExtractor\/.*$/')
-            ->depth('>= 1');
-
-        foreach ($finder as $file) {
-            /** @var SplFileInfo $file */
-
-            $className = 'Distill\\Method\\' . str_replace('/', '\\', preg_replace('/\.php$/', '', $file->getRelativePathname()));
-
-            $this->allMethods[] = new $className();
-        }
+        $this->allFormats = $this->createAll('Format', ['Simple', 'Composed']);
+        $this->allMethods = $this->createAll('Method', ['Command', 'Command/Gnome', 'Extension', 'Extension/Pear', 'Native']);
 
         $this->filesystem = new Filesystem();
 
@@ -82,10 +44,28 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     }
 
+    /**
+     * Creates an object of each non-abstract class in the given directories.
+     */
+    private function createAll(string $namespace, array $directories): array
+    {
+        $objects = [];
+        foreach ($directories as $directory) {
+            foreach (glob(__DIR__."/../src/$namespace/$directory/*.php") as $file) {
+                $className = "Distill\\$namespace\\".str_replace('/', '\\', $directory).'\\'.basename($file, '.php');
+                if (!(new \ReflectionClass($className))->isAbstract()) {
+                    $objects[] = new $className();
+                }
+            }
+        }
+
+        return $objects;
+    }
+
     public function tearDown(): void
     {
         $this->filesystem = new Filesystem();
-        if (null !== $this->temporaryPath && $this->filesystem->exists($this->temporaryPath)) {
+        if (null !== $this->temporaryPath) {
             $this->filesystem->remove($this->temporaryPath);
         }
     }
@@ -93,6 +73,22 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     protected function getTemporaryPath()
     {
         return $this->temporaryPath;
+    }
+
+    /**
+     * Creates a file in the temporary path.
+     * @param string $name     File name.
+     * @param string $contents Contents.
+     *
+     * @return string Full path.
+     */
+    protected function createFile(string $name, string $contents): string
+    {
+        $path = $this->temporaryPath.'/'.$name;
+        $this->filesystem->mkdir(dirname($path));
+        file_put_contents($path, $contents);
+
+        return $path;
     }
 
     protected function clearTemporaryPath()

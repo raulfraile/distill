@@ -80,6 +80,15 @@ class BitReader
     }
 
     /**
+     * Discards the remaining bits of the current byte.
+     */
+    public function alignToByte(): void
+    {
+        $this->currentByte = null;
+        $this->currentBitPosition = 0;
+    }
+
+    /**
      * Reads a new byte if needed.
      */
     protected function readByteIfNeeded(): void

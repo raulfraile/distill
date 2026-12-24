@@ -18,7 +18,6 @@ use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 use Distill\Extractor\Util\Filesystem;
-use Symfony\Component\Filesystem\Filesystem as SfFilesystem;
 use Pimple\Container;
 
 class Distill
@@ -59,11 +58,10 @@ class Distill
     public function __construct()
     {
         $this->initialized = false;
-        $this->disabledMethods = [];
+        // shar files are shell scripts: extracting them runs whatever they contain
+        $this->disabledMethods = [Method\Command\Unshar::getName()];
         $this->disabledFormats = [];
 
-        // uses the special, internal filesystem due to an issue with Symfony's
-        // rename across drives. This was adapted from Composer
         $this->filesystem = new Filesystem();
     }
 
@@ -164,61 +162,50 @@ class Distill
         $this->initializeIfNotInitialized();
 
         // extract to a temporary place
-        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid((string) time()).DIRECTORY_SEPARATOR;
-        $this->extract($file, $tempDirectory, $format);
+        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid((string) time());
 
-        // move directory
-        $iterator = new \FilesystemIterator($tempDirectory, \FilesystemIterator::SKIP_DOTS);
+        try {
+            $this->extract($file, $tempDirectory, $format);
 
-        $hasSingleRootDirectory = true;
-        $singleRootDirectoryName = null;
-        $numberDirectories = 0;
-
-        while ($iterator->valid() && $hasSingleRootDirectory) {
-            $uncompressedResource = $iterator->current();
-
-            if (false === $uncompressedResource->isDir()) {
-                $hasSingleRootDirectory = false;
+            $files = iterator_to_array(new \FilesystemIterator($tempDirectory, \FilesystemIterator::SKIP_DOTS), false);
+            if (1 !== count($files) || $files[0]->isLink() || !$files[0]->isDir()) {
+                // it is not a compressed file with a single directory
+                throw new Exception\IO\Output\NotSingleDirectoryException($file);
             }
 
-            $singleRootDirectoryName = $uncompressedResource->getRealPath();
-            $numberDirectories++;
-
-            if ($numberDirectories > 1) {
-                $hasSingleRootDirectory = false;
-            }
-
-            $iterator->next();
-        }
-
-        if (false === $hasSingleRootDirectory || null === $singleRootDirectoryName) {
-            // it is not a compressed file with a single directory
+            $this->moveDirectory($files[0]->getPathname(), $path);
+        } finally {
             $this->filesystem->remove($tempDirectory);
-
-            throw new Exception\IO\Output\NotSingleDirectoryException($file);
-        }
-
-        $workingDirectory = getcwd();
-        if ($workingDirectory === realpath($path)) {
-            if (dirname($workingDirectory) === $workingDirectory) {
-                // root directory
-                throw new TargetDirectoryNotWritableException($workingDirectory);
-            }
-            
-            chdir(dirname($workingDirectory));
-
-            $sfFilesystem = new SfFilesystem();
-            $filesRemove = new \FilesystemIterator($workingDirectory, \FilesystemIterator::SKIP_DOTS);
-            $sfFilesystem->remove($filesRemove);
-            $sfFilesystem->mirror($singleRootDirectoryName, $workingDirectory);
-
-            chdir($workingDirectory);
-        } else {
-            $this->filesystem->remove($path);
-            $this->filesystem->rename($singleRootDirectoryName, $path);
         }
 
         return true;
+    }
+
+    /**
+     * Moves a directory, replacing the target if it exists.
+     * @param string $source Source directory.
+     * @param string $target Target directory.
+     *
+     * @throws Exception\IO\Output\TargetDirectoryNotWritableException
+     */
+    protected function moveDirectory(string $source, string $target): void
+    {
+        $workingDirectory = getcwd();
+        if (false === $workingDirectory || $workingDirectory !== realpath($target)) {
+            $this->filesystem->remove($target);
+            $this->filesystem->rename($source, $target);
+
+            return;
+        }
+
+        if (dirname($workingDirectory) === $workingDirectory) {
+            // root directory
+            throw new TargetDirectoryNotWritableException($workingDirectory);
+        }
+
+        // the working directory itself must be kept
+        $this->filesystem->removeContents($workingDirectory);
+        $this->filesystem->copyDirectory($source, $workingDirectory);
     }
 
     /**
@@ -268,6 +255,20 @@ class Distill
     public function disableMethod(string $methodName): static
     {
         $this->disabledMethods[] = $methodName;
+        $this->initialized = false;
+
+        return $this;
+    }
+
+    /**
+     * Enables a method, either disabled before or by default.
+     * @param string $methodName Method name.
+     *
+     * @return $this
+     */
+    public function enableMethod(string $methodName): static
+    {
+        $this->disabledMethods = array_values(array_diff($this->disabledMethods, [$methodName]));
         $this->initialized = false;
 
         return $this;

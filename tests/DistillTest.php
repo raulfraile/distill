@@ -7,6 +7,7 @@ use Distill\Format;
 use Distill\Exception;
 use Distill\Method\Command\Cabextract;
 use Distill\Method\Command\Gnome\Gcab;
+use Distill\Method\Command\Unshar;
 use Distill\Method\Command\X7Zip;
 
 class DistillTest extends TestCase
@@ -466,5 +467,25 @@ class DistillTest extends TestCase
         $this->distill->disableFormat(Format\Simple\Zip::getName());
         $this->assertFalse($this->distill->isFormatSupported(new Format\Simple\Zip()));
         $this->assertNotSame($first, $container->getValue($this->distill));
+    }
+
+    public function testSharFilesAreNotExtractedByDefault()
+    {
+        $this->assertFalse($this->distill->isFormatSupported(new Format\Simple\Shar()));
+
+        $this->expectException(Exception\IO\Input\FileFormatNotSupportedException::class);
+        $this->distill->extract($this->filesPath.'file_ok.shar', $this->getTemporaryPath());
+    }
+
+    public function testSharFilesAreExtractedWhenTheMethodIsEnabled()
+    {
+        $this->distill->enableMethod(Unshar::getName());
+
+        if (false === $this->distill->isFormatSupported(new Format\Simple\Shar())) {
+            $this->markTestSkipped('shar files are not supported');
+        }
+
+        $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.shar', $this->getTemporaryPath()));
+        $this->assertUncompressed($this->getTemporaryPath(), 'file_ok.shar');
     }
 }

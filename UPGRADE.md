@@ -5,7 +5,7 @@
 ### Requirements
 
 * PHP 8.2 or higher. HHVM is no longer supported.
-* Symfony Filesystem and Process 6.4, 7.4 or 8.
+* The Symfony components are no longer needed. If your code uses them, require them in your own project.
 
 ### Code using Distill
 
@@ -15,6 +15,14 @@ Class names, method names and constants have not changed, so most code will keep
 * The native gzip extractor throws a `FileCorruptedException` for any corrupt or truncated file.
 * Gzip files without a stored name are extracted using the archive name without its `.gz` extension.
 * Paths in the name stored in gzip files are ignored: only the last component is used.
+
+* **Shar files are not extracted by default.** They are shell scripts, and extracting them runs whatever they
+  contain. To extract files that you trust:
+
+  ```php
+  $distill->enableMethod(\Distill\Method\Command\Unshar::getName());
+  ```
+* The native tar extractor rejects files with members outside the target directory.
 
 ### Custom formats, methods and strategies
 
@@ -35,4 +43,6 @@ Other changes that can affect them:
 * Overridden properties must declare the same type as the parent class.
 * `FormatChainInterface::add()` must return the chain.
 * `AbstractMethod::isHhvm()` has been removed.
+* `AbstractMethod::getFilesystem()` returns `Distill\Extractor\Util\Filesystem`, instead of the Symfony class.
+* `Distill\Extractor\Util\ProcessExecutor` has been removed.
 * The unused `$extractor`, `$strategy`, `$formatGuesser` and `$files` properties of `Distill` have been removed.

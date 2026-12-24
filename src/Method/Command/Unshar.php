@@ -19,6 +19,9 @@ use Distill\Format;
 /**
  * Extracts files from shar archives.
  *
+ * These archives are shell scripts, and this method runs them: it must only be used with
+ * trusted files. It is disabled by default, see {@see \Distill\Distill::enableMethod()}.
+ *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
 class Unshar extends AbstractCommandMethod

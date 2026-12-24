@@ -13,12 +13,13 @@ declare(strict_types=1);
 
 namespace Distill\Method\Extension\Pear;
 
+use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
 
 /**
- * Extracts files from bzip2 archives.
+ * Extracts files from tar archives using PEAR Archive_Tar.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
@@ -31,9 +32,13 @@ class ArchiveTar extends AbstractMethod
     {
         $this->checkSupport($format);
 
-        $tar = new \Archive_Tar($file, true);
+        // the compression is guessed from the contents
+        $tar = new \Archive_Tar($file);
+        if (true !== $tar->extract($target)) {
+            throw new FileCorruptedException($file);
+        }
 
-        return $tar->extract($target);
+        return true;
     }
 
     /**
@@ -42,7 +47,7 @@ class ArchiveTar extends AbstractMethod
     public function isSupported(): bool
     {
         if (null === $this->supported) {
-            $this->supported = class_exists('\\ArchiveTar');
+            $this->supported = class_exists('\\Archive_Tar');
         }
 
         return $this->supported;
