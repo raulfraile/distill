@@ -15,6 +15,7 @@ namespace Distill\Method\Command;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Format;
+use Distill\Method\Native\GzipExtractor\FileHeader;
 
 /**
  * Extracts files from gzip archives.
@@ -32,12 +33,10 @@ class GnuGzip extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $copiedFile = $target.DIRECTORY_SEPARATOR.basename($file);
-        $this->getFilesystem()->copy($file, $copiedFile);
+        $filename = $format instanceof Format\Simple\Gz ? FileHeader::getFilename($file) : null;
+        $filename ??= pathinfo($file, PATHINFO_FILENAME);
 
-        $command = sprintf("gzip -d -f -N %s", escapeshellarg($copiedFile));
-
-        $exitCode = $this->executeCommand($command);
+        $exitCode = $this->executeDecompressor('gzip -dc', $file, $target.DIRECTORY_SEPARATOR.$filename);
 
         if ($exitCode > 0) {
             throw new FileCorruptedException($file);

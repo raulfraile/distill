@@ -17,14 +17,18 @@ use Distill\Exception;
 use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
+use Distill\Method\OptionsMethodInterface;
+use Distill\Method\OptionsTrait;
 
 /**
  * Extracts files from bz2 archives using the bzip2 extension.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
-class Bzip2 extends AbstractMethod
+class Bzip2 extends AbstractMethod implements OptionsMethodInterface
 {
+    use OptionsTrait;
+
     /**
      * {@inheritdoc}
      */
@@ -43,7 +47,7 @@ class Bzip2 extends AbstractMethod
         $this->getFilesystem()->mkdir($target);
         $destination = fopen($target.DIRECTORY_SEPARATOR.$basename, 'w');
 
-        $bytes = stream_copy_to_stream($source, $destination);
+        $bytes = $this->copyStream($source, $destination);
 
         bzclose($source);
         fclose($destination);

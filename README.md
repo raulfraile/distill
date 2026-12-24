@@ -41,6 +41,51 @@ $distill = new Distill();
 $distill->extract(__DIR__ . '/../tests/Resources/files/file_ok.zip', __DIR__ . '/extract');
 ```
 
+## Limits
+
+A small file can fill the disk when it is extracted. If the files come from someone else, set some limits:
+
+```php
+use Distill\Distill;
+use Distill\ExtractOptions;
+use Distill\Exception\IO\Input\LimitExceededException;
+
+$distill = new Distill();
+
+try {
+    $distill->extract('path/to/file.zip', 'path/to/target', options: new ExtractOptions(
+        maxSize: 100_000_000, // total size of the extracted files, in bytes
+        maxFiles: 1000,       // files, directories and links
+        maxRatio: 100         // total size, compared to the size of the compressed file
+    ));
+} catch (LimitExceededException $e) {
+    // the target has not been modified
+}
+```
+
+* All the limits are optional, and there are none by default.
+* The limits are checked while the files are extracted, as the sizes that a file declares may be false. PHP extensions
+  and plain PHP stop before exceeding them. Commands are checked every few milliseconds, so they may write some tens of
+  megabytes more before they are stopped.
+* Files compressed several times, such as `tar.xz`, may need a temporary file of up to twice `maxSize`, plus 1 MB.
+* `OperationNotSupportedException` is thrown if there is no available method that supports limits. This is always the
+  case for `shar` and `phar` files.
+
+## List the contents
+
+```php
+foreach ($distill->listEntries('path/to/file.zip') as $entry) {
+    echo $entry->name, ' ', $entry->type, ' ', $entry->size, PHP_EOL;
+}
+```
+
+Each `Entry` has `name`, `type` (`file`, `directory` or `link`), `size`, `compressedSize`, `modificationDate` and
+`isEncrypted`. Sizes and dates are `null` when the format does not store them. The values are the ones that the file
+declares, so they may be false: use the limits to protect your application.
+
+Files such as `tar.xz` are uncompressed to a temporary directory to list them. `listEntries()` accepts the same options
+to limit its size. `ar`, `phar` and `shar` files cannot be listed.
+
 ## Formats
 
 Distill uses the first available option for each format, starting with the fastest.

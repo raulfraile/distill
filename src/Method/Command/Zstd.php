@@ -32,13 +32,8 @@ class Zstd extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $command = sprintf(
-            'zstd -d -q -f %s -o %s',
-            escapeshellarg($file),
-            escapeshellarg($target.DIRECTORY_SEPARATOR.pathinfo($file, PATHINFO_FILENAME))
-        );
-
-        $exitCode = $this->executeCommand($command);
+        $filename = pathinfo($file, PATHINFO_FILENAME);
+        $exitCode = $this->executeDecompressor('zstd -dcq', $file, $target.DIRECTORY_SEPARATOR.$filename);
 
         if ($exitCode > 0) {
             throw new FileCorruptedException($file);

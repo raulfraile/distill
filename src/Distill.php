@@ -94,11 +94,65 @@ class Distill
      * @throws Exception\IO\Input\FileNotFoundException
      * @throws Exception\IO\Input\FileNotReadableException
      * @throws Exception\IO\Input\FileUnknownFormatException
+     * @throws Exception\IO\Input\LimitExceededException
      * @throws Exception\IO\Output\TargetDirectoryNotWritableException
+     * @throws Exception\Method\OperationNotSupportedException There is no available method for the options.
      *
      * @return bool
      */
-    public function extract(string $source, string $target, ?FormatInterface $format = null): bool
+    public function extract(
+        string $source,
+        string $target,
+        ?FormatInterface $format = null,
+        ?ExtractOptions $options = null
+    ): bool {
+        [$formatChain, $isDetected] = $this->getFormatChain($source, $format);
+
+        if (true === file_exists($target) && false === is_writable($target)) {
+            throw new Exception\IO\Output\TargetDirectoryNotWritableException($target);
+        }
+
+        $extractor = $this->container->createExtractor();
+
+        return $isDetected
+            ? $extractor->extractDetected($source, $target, $formatChain->getChainFormats()[0], $options)
+            : $extractor->extract($source, $target, $formatChain, $options);
+    }
+
+    /**
+     * Lists the contents of a compressed file, without extracting it.
+     *
+     * Files such as tar.xz have to be uncompressed to a temporary directory. The options can limit their size.
+     * @param string               $source  Compressed file.
+     * @param FormatInterface|null $format  Format, NULL to guess it.
+     * @param ExtractOptions|null  $options Options.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException
+     * @throws Exception\IO\Input\FileEmptyException
+     * @throws Exception\IO\Input\FileFormatNotSupportedException
+     * @throws Exception\IO\Input\FileNotFoundException
+     * @throws Exception\IO\Input\FileNotReadableException
+     * @throws Exception\IO\Input\FileUnknownFormatException
+     * @throws Exception\IO\Input\LimitExceededException
+     * @throws Exception\Method\OperationNotSupportedException There is no available method to list the format.
+     *
+     * @return Entry[]
+     */
+    public function listEntries(string $source, ?FormatInterface $format = null, ?ExtractOptions $options = null): array
+    {
+        [$formatChain, $isDetected] = $this->getFormatChain($source, $format);
+
+        return $this->container->createExtractor()->listEntries($source, $formatChain, $isDetected, $options);
+    }
+
+    /**
+     * Checks a file and gets its format.
+     * @param string               $source Compressed file.
+     * @param FormatInterface|null $format Format, NULL to guess it.
+     *
+     * @return array Format chain, and whether it was detected from the contents.
+     */
+    protected function getFormatChain(string $source, ?FormatInterface $format): array
     {
         $this->initializeIfNotInitialized();
 
@@ -114,10 +168,6 @@ class Distill
             throw new Exception\IO\Input\FileEmptyException($source);
         }
 
-        if (true === file_exists($target) && false === is_writable($target)) {
-            throw new Exception\IO\Output\TargetDirectoryNotWritableException($target);
-        }
-
         $isDetected = false;
         if (null === $format) {
             [$formatChain, $isDetected] = $this->guessFormatChain($source);
@@ -130,11 +180,7 @@ class Distill
             throw new Exception\IO\Input\FileFormatNotSupportedException($source, $unsupportedFormats[0]);
         }
 
-        $extractor = $this->container->createExtractor();
-
-        return $isDetected
-            ? $extractor->extractDetected($source, $target, $formatChain->getChainFormats()[0])
-            : $extractor->extract($source, $target, $formatChain);
+        return [$formatChain, $isDetected];
     }
 
     /**
@@ -180,15 +226,19 @@ class Distill
      *
      * @return bool
      */
-    public function extractWithoutRootDirectory(string $file, string $path, ?FormatInterface $format = null): bool
-    {
+    public function extractWithoutRootDirectory(
+        string $file,
+        string $path,
+        ?FormatInterface $format = null,
+        ?ExtractOptions $options = null
+    ): bool {
         $this->initializeIfNotInitialized();
 
         // extract to a temporary place
         $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid((string) time());
 
         try {
-            $this->extract($file, $tempDirectory, $format);
+            $this->extract($file, $tempDirectory, $format, $options);
 
             $files = iterator_to_array(new \FilesystemIterator($tempDirectory, \FilesystemIterator::SKIP_DOTS), false);
             if (1 !== count($files) || $files[0]->isLink() || !$files[0]->isDir()) {

@@ -32,14 +32,8 @@ class Bzip2 extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $copiedFile = $target.DIRECTORY_SEPARATOR.basename($file);
-        $this->getFilesystem()->copy($file, $copiedFile);
-
-        // it does not overwrite files, and with "-f" it would accept files that are not valid
-        $this->getFilesystem()->remove($target.DIRECTORY_SEPARATOR.pathinfo($file, PATHINFO_FILENAME));
-
-        $command = sprintf("bzip2 -d %s", escapeshellarg($copiedFile));
-        $exitCode = $this->executeCommand($command);
+        $filename = pathinfo($file, PATHINFO_FILENAME);
+        $exitCode = $this->executeDecompressor('bzip2 -dc', $file, $target.DIRECTORY_SEPARATOR.$filename);
 
         if (2 === $exitCode) {
             throw new FileCorruptedException($file);

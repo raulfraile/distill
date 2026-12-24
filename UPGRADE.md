@@ -46,6 +46,8 @@ Other changes that can affect them:
 * `AbstractMethod::isHhvm()` has been removed.
 * `AbstractMethod::getFilesystem()` returns `Distill\Extractor\Util\Filesystem`, instead of the Symfony class.
 * `Distill\Extractor\Util\ProcessExecutor` has been removed.
+* `extract()` and `extractWithoutRootDirectory()` have a new optional parameter, `$options`. Classes that extend `Distill`
+  and override them must add it.
 * Files with an unknown or wrong extension are now extracted if their format can be detected from the contents. Before,
   they failed with `FileUnknownFormatException` or `FileCorruptedException`. To accept only some formats, pass the
   format to `extract()` or disable the others with `disableFormat()`.

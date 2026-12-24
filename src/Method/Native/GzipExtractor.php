@@ -21,14 +21,18 @@ use Distill\Method\MethodInterface;
 use Distill\Method\Native\GzipExtractor\BitReader;
 use Distill\Method\Native\GzipExtractor\FileHeader;
 use Distill\Method\Native\GzipExtractor\HuffmanTree;
+use Distill\Method\OptionsMethodInterface;
+use Distill\Method\OptionsTrait;
 
 /**
  * Extracts files from gzip archives natively from PHP.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
-class GzipExtractor extends AbstractMethod
+class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
 {
+    use OptionsTrait;
+
     const COMPRESSION_TYPE_NON_COMPRESSED = 0x00;
     const COMPRESSION_TYPE_FIXED_HUFFMAN = 0x01;
     const COMPRESSION_TYPE_DYNAMIC_HUFFMAN = 0x02;
@@ -131,6 +135,7 @@ class GzipExtractor extends AbstractMethod
                 }
 
                 $result .= $contents;
+                $this->guard?->addBytes(strlen($contents));
             } while ($this->hasMoreMembers($fileHandler));
         } catch (\UnexpectedValueException $e) {
             throw new Exception\IO\Input\FileCorruptedException($filename, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH, 0, $e);
@@ -276,6 +281,8 @@ class GzipExtractor extends AbstractMethod
 
                 $result .= $concat;
                 $resultLength += $concatLength;
+                // the size of previous members was already added
+                $this->guard?->checkBytes(strlen($window) + $resultLength);
             }
         }
 
