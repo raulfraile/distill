@@ -17,6 +17,7 @@ use Distill\Entry;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\FileFormatNotSupportedException;
 use Distill\Exception\IO\Input\LimitExceededException;
+use Distill\Exception\IO\Input\PasswordException;
 use Distill\Exception\Method\OperationNotSupportedException;
 use Distill\ExtractOptions;
 use Distill\Extractor\Util\Filesystem;
@@ -95,6 +96,7 @@ class Extractor implements ExtractorInterface
      * @param ExtractOptions|null $options Options.
      *
      * @throws LimitExceededException
+     * @throws PasswordException
      * @throws OperationNotSupportedException
      */
     public function extract(
@@ -122,6 +124,7 @@ class Extractor implements ExtractorInterface
      * @throws FileCorruptedException
      * @throws FileFormatNotSupportedException
      * @throws LimitExceededException
+     * @throws PasswordException
      * @throws OperationNotSupportedException
      *
      * @return bool
@@ -144,11 +147,12 @@ class Extractor implements ExtractorInterface
      * @param string               $source      Source file.
      * @param FormatChainInterface $chainFormat Formats.
      * @param bool                 $isDetected  Whether the format was detected from the contents.
-     * @param ExtractOptions|null  $options     Limits for the temporary files that some formats need.
+     * @param ExtractOptions|null  $options     Limits for the temporary files that some formats need, filters and password.
      *
      * @throws FileCorruptedException
      * @throws FileFormatNotSupportedException
      * @throws LimitExceededException
+     * @throws PasswordException
      * @throws OperationNotSupportedException
      *
      * @return Entry[]
@@ -172,9 +176,13 @@ class Extractor implements ExtractorInterface
                     $source = $this->extractIntermediate($source, $this->createTemporaryDirectory(), $format);
                 }
 
-                return $isDetected
+                $entries = $isDetected
                     ? $this->listDetectedFormat($source, $lastFormat)
                     : $this->listFormat($source, $lastFormat);
+
+                return null === $this->options
+                    ? $entries
+                    : array_values(array_filter($entries, fn (Entry $entry): bool => $this->options->matches($entry->name)));
             } finally {
                 $this->filesystem->removeTemporaryDirectory($this->workDirectory);
             }
@@ -223,6 +231,8 @@ class Extractor implements ExtractorInterface
 
             // it may be a temporary file, unknown for the user
             throw new FileCorruptedException($source, $e->getSeverity(), 0, $e);
+        } catch (PasswordException $e) {
+            throw $source === $e->getFilename() ? $e : new PasswordException($source, $e->isMissing(), 0, $e);
         } finally {
             $this->options = null;
             $this->workDirectory = null;
@@ -309,33 +319,45 @@ class Extractor implements ExtractorInterface
      * @param bool            $isFinal
      *
      * @throws LimitExceededException
+     * @throws PasswordException
      * @throws OperationNotSupportedException
      *
      * @return bool
      */
     protected function extractFormatWithOptions(string $source, string $target, FormatInterface $format, bool $isFinal): bool
     {
+        $options = $this->options;
+        $isCompressor = $this->isCompressor($format);
+        if (!$isFinal || $isCompressor) {
+            // there is a single file, which is checked afterwards
+            $options = $options->withoutFilters();
+        }
+
         $isAnyMethod = false;
         foreach ($this->getExactMethodsFirst() as $method) {
             if (!$method instanceof OptionsMethodInterface || !$method->isSupported()
-                || !$method->isFormatSupported($format) || !$method->supportsOptions($format, $this->options)) {
+                || !$method->isFormatSupported($format) || !$method->supportsOptions($format, $options)) {
                 continue;
             }
 
             $isAnyMethod = true;
             $guard = $this->createGuard($target, $isFinal);
 
-            if ($method instanceof ListMethodInterface && !$this->isCompressor($format)) {
+            if ($method instanceof ListMethodInterface && $options->hasLimits() && !$isCompressor) {
                 // reject it before writing anything if it is already known that it exceeds the limits
-                $entries = $method->listEntries($source, $format);
+                $entries = $method->listEntries($source, $format, $options->password);
+                $entries = array_filter($entries, fn (Entry $entry): bool => $options->matches($entry->name));
                 $size = array_sum(array_map(fn (Entry $entry): int => $entry->size ?? 0, $entries));
                 // many files have an entry for the root directory itself
                 $files = array_filter($entries, fn (Entry $entry): bool => !in_array($entry->name, ['.', './', '/'], true));
                 $guard->check($size, count($files));
             }
 
-            if ($method->extractWithOptions($source, $target, $format, $this->options, $guard)) {
+            if ($method->extractWithOptions($source, $target, $format, $options, $guard)) {
                 $guard->checkDirectory();
+                if ($isFinal && $isCompressor) {
+                    $this->removeUnselectedFile($target);
+                }
 
                 return true;
             }
@@ -350,6 +372,18 @@ class Extractor implements ExtractorInterface
         }
 
         return false;
+    }
+
+    /**
+     * Removes the file extracted from a format that only contains one, unless it matches the filters.
+     * @param string $directory Directory.
+     */
+    protected function removeUnselectedFile(string $directory): void
+    {
+        $file = $this->findExtractedFile($directory);
+        if (null !== $file && !$this->options->matches(basename($file))) {
+            $this->filesystem->remove($file);
+        }
     }
 
     /**
@@ -465,6 +499,9 @@ class Extractor implements ExtractorInterface
                 $this->createGuard(dirname($file), true)->checkDirectory();
             }
             $this->filesystem->mkdir($target);
+            if (null !== $this->options && !$this->options->matches(basename($file))) {
+                return true;
+            }
             $this->filesystem->rename($file, $target.DIRECTORY_SEPARATOR.basename($file));
 
             return true;
@@ -493,7 +530,7 @@ class Extractor implements ExtractorInterface
 
         foreach ($this->getExactMethodsFirst() as $method) {
             if ($method instanceof ListMethodInterface && $method->isSupported() && $method->isFormatSupported($format)) {
-                return $method->listEntries($source, $format);
+                return $method->listEntries($source, $format, $this->options?->password);
             }
         }
 

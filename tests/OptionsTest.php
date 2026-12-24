@@ -7,6 +7,7 @@ use Distill\Entry;
 use Distill\Exception\InvalidArgumentException;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\LimitExceededException;
+use Distill\Exception\IO\Input\PasswordException;
 use Distill\Exception\Method\OperationNotSupportedException;
 use Distill\ExtractOptions;
 use Distill\Extractor\LimitGuard;
@@ -19,6 +20,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 class OptionsTest extends TestCase
 {
+    private const PASSWORD = 'it\'s a "password"';
+
     private const FILES = [
         '1.txt' => 11,
         '2.txt' => 11,
@@ -403,6 +406,339 @@ class OptionsTest extends TestCase
         $this->distill->listEntries($this->filesPath.'file_ok.tar.gz');
 
         $this->assertSame($before, glob(sys_get_temp_dir().'/distill-*'));
+    }
+
+    #[DataProvider('patternsProvider')]
+    public function testPatterns(array $include, array $exclude, array $expected)
+    {
+        $options = new ExtractOptions(include: $include, exclude: $exclude);
+        $names = ['a.txt', 'a.json', 'docs/', 'docs/a.json', 'docs/b.txt', 'docs/en/a.json', './x/a.txt', 'docs2/a.json', 'a+b.txt'];
+
+        $this->assertSame($expected, array_values(array_filter($names, $options->matches(...))));
+    }
+
+    public static function patternsProvider(): array
+    {
+        return [
+            'none' => [[], [], ['a.txt', 'a.json', 'docs/', 'docs/a.json', 'docs/b.txt', 'docs/en/a.json', './x/a.txt', 'docs2/a.json', 'a+b.txt']],
+            'name' => [['a.txt'], [], ['a.txt']],
+            'directory' => [['docs'], [], ['docs/', 'docs/a.json', 'docs/b.txt', 'docs/en/a.json']],
+            'directory with bar' => [['/docs/'], [], ['docs/', 'docs/a.json', 'docs/b.txt', 'docs/en/a.json']],
+            'one level' => [['docs/*.json'], [], ['docs/a.json']],
+            'any level' => [['**/*.json'], [], ['a.json', 'docs/a.json', 'docs/en/a.json', 'docs2/a.json']],
+            'question mark' => [['?.txt'], [], ['a.txt']],
+            'special characters' => [['a+b.txt', '[a].txt'], [], ['a+b.txt']],
+            'dot' => [['x'], [], ['./x/a.txt']],
+            'exclude' => [[], ['**/*.json', 'x', 'docs'], ['a.txt', 'a+b.txt']],
+            'both' => [['docs'], ['docs/en', '**/*.txt'], ['docs/', 'docs/a.json']],
+        ];
+    }
+
+    public function testInvalidFiltersAndPasswords()
+    {
+        foreach ([['include' => ['']], ['exclude' => ['/']], ['include' => [1]], ['password' => ''], ['password' => "a\nb"]] as $options) {
+            try {
+                new ExtractOptions(...$options);
+                $this->fail('The option should not be valid');
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testAllMethodsApplyTheFilters()
+    {
+        $tested = [];
+        $filters = new ExtractOptions(include: ['level2', '1.txt'], exclude: ['level2/level3']);
+
+        foreach ($this->getMethods() as $method) {
+            foreach ($this->allFormats as $format) {
+                $file = $this->filesPath.'file_ok.'.$format->getExtensions()[0];
+                if (!$method instanceof OptionsMethodInterface || !file_exists($file) || !$method->isSupported()
+                    || !$method->isFormatSupported($format) || !$method->supportsOptions($format, $filters)) {
+                    continue;
+                }
+
+                $case = $method->getName().' '.$format->getName();
+                $tested[] = $case;
+                $target = $this->getTemporaryPath().'/'.count($tested);
+                $isTree = $method->extract($file, $target.'all', $format)
+                    && file_exists($target.'all/level2/level3/5.txt');
+
+                $this->assertTrue($method->extractWithOptions($file, $target, $format, $filters, new LimitGuard($file, $target, null, null)), $case);
+                if ($isTree) {
+                    $this->assertSame(['1.txt', 'level2/4.txt'], $this->findFiles($target), $case);
+                }
+
+                // nothing selected
+                $options = new ExtractOptions(include: ['missing']);
+                $this->assertTrue($method->extractWithOptions($file, $target.'b', $format, $options, new LimitGuard($file, $target.'b', null, null)), $case);
+                $this->assertSame([], $this->findFiles($target.'b'), $case);
+            }
+        }
+
+        $this->assertContains('nativetarextractor simpletar', $tested);
+        if ((new Method\Command\X7Zip())->isSupported()) {
+            $this->assertContains('commandx7zip simplex7z', $tested);
+        }
+        if ((new Method\Command\Unrar())->isSupported()) {
+            $this->assertContains('commandunrar simplerar', $tested);
+        }
+    }
+
+    #[DataProvider('filesProvider')]
+    public function testFilters(string $extension, Format\FormatInterface $format)
+    {
+        $this->requireList($format);
+        $file = $this->filesPath.'file_ok.'.$extension;
+        $options = new ExtractOptions(maxSize: 22, include: ['**/*.txt'], exclude: ['?.txt', './1.txt', 'level2/5.txt']);
+
+        $this->assertTrue($this->distill->extract($file, $this->target, null, $options));
+        $this->assertSame(['level2/4.txt', 'level2/level3/5.txt'], $this->findFiles($this->target));
+
+        $entries = array_map(fn (Entry $entry): string => ltrim($entry->name, './'), $this->distill->listEntries($file, null, $options));
+        sort($entries);
+        $this->assertSame(['level2/4.txt', 'level2/level3/5.txt'], $entries);
+    }
+
+    public function testFiltersOfASingleFile()
+    {
+        foreach (['data.txt.gz', 'upload'] as $name) {
+            $file = $this->createFile($name, gzencode('contents'));
+            $expected = basename($name, '.gz');
+
+            $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(exclude: ['*'])));
+            $this->assertSame([], $this->findFiles($this->target));
+
+            $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(include: [$expected])));
+            $this->assertSame([$expected], $this->findFiles($this->target));
+            unlink($this->target.'/'.$expected);
+        }
+    }
+
+    public function testFiltersWithUnusualNames()
+    {
+        $names = ['-rf', '@list', "it's \"a\" \$x.txt", '[a].txt', "t\303\251st", ' space', 'c*.txt', 'cd.txt', '../evil', 'dir/-rf'];
+        $tar = '';
+        foreach ($names as $name) {
+            $tar .= $this->createTar($name, 'contents');
+        }
+        $file = $this->createFile('data.tar', $tar.str_repeat("\0", 1024));
+        $format = new Format\Simple\Tar();
+
+        foreach ([new Method\Native\TarExtractor(), new Method\Command\X7Zip()] as $method) {
+            if (!$method->isSupported()) {
+                continue;
+            }
+
+            foreach (array_diff($names, ['../evil', 'c*.txt']) as $name) {
+                $target = $this->getTemporaryPath().'/'.uniqid('', true);
+                $method->extractWithOptions($file, $target, $format, new ExtractOptions(include: [$name]), new LimitGuard($file, $target, null, null));
+                $this->assertSame([$name], $this->findFiles($target), $method->getName());
+            }
+
+            // the "*" is part of the name of the first file
+            $target = $this->getTemporaryPath().'/'.uniqid('', true);
+            $method->extractWithOptions($file, $target, $format, new ExtractOptions(include: ['c*.txt'], exclude: ['cd.txt']), new LimitGuard($file, $target, null, null));
+            $this->assertSame(['c*.txt'], $this->findFiles($target), $method->getName());
+
+            // it must not be written outside the target
+            try {
+                $target = $this->getTemporaryPath().'/evil-target/target';
+                $method->extractWithOptions($file, $target, $format, new ExtractOptions(include: ['..']), new LimitGuard($file, $target, null, null));
+            } catch (FileCorruptedException) {
+            }
+            $this->assertFileDoesNotExist($this->getTemporaryPath().'/evil-target/evil');
+        }
+    }
+
+    public function testFilesThatCannotBeSelectedAreNotIgnored()
+    {
+        $method = new Method\Command\X7Zip();
+        if (!$method->isSupported()) {
+            $this->markTestSkipped('The 7zip command is not installed');
+        }
+
+        $file = $this->createFile('data.tar', $this->createTar('"a"', 'contents').str_repeat("\0", 1024));
+
+        $this->expectException(OperationNotSupportedException::class);
+        $method->extractWithOptions($file, $this->target, new Format\Simple\Tar(), new ExtractOptions(include: ['"a"']), new LimitGuard($file, $this->target, null, null));
+    }
+
+    public function testLinksToFilesThatAreNotSelected()
+    {
+        $file = $this->createFile('data.tar', $this->createTar('a', 'contents').$this->createTar('b', 'other').$this->createTar('dir/link1', '', '1', '0000644', 'a')
+            .$this->createTar('dir/link2', '', '1', '0000644', 'a').$this->createTar('dir/link3', '', '1', '0000644', 'dir/link1'));
+
+        $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(include: ['dir'])));
+
+        $this->assertSame(['dir/link1', 'dir/link2', 'dir/link3'], $this->findFiles($this->target));
+        foreach (['link1', 'link2', 'link3'] as $link) {
+            $this->assertStringEqualsFile($this->target.'/dir/'.$link, 'contents');
+        }
+    }
+
+    #[DataProvider('encryptedFilesProvider')]
+    public function testPasswords(string $name, Format\FormatInterface $format, bool $isListable, string $password = self::PASSWORD)
+    {
+        $isAnyMethod = false;
+        foreach ($this->getMethods() as $method) {
+            if (!$method->isSupported() || !$method->isFormatSupported($format)) {
+                continue;
+            }
+
+            // use only this method
+            $distill = new Distill();
+            foreach ($this->getMethods() as $other) {
+                if ($other->getName() !== $method->getName()) {
+                    $distill->disableMethod($other->getName());
+                }
+            }
+
+            $case = $method->getName();
+            $file = $this->filesPath.$name;
+            if ('commandunzip' === $case && 'file_encrypted_aes.zip' === $name) {
+                // it does not support this encryption
+                $this->assertFalse($distill->extract($file, $this->target.'missing'));
+            } else {
+                $this->assertPasswordError(true, $file, fn () => $distill->extract($file, $this->target.'missing'), $case);
+            }
+
+            if (!$method instanceof ListMethodInterface) {
+                try {
+                    $distill->extract($file, $this->target, null, new ExtractOptions(password: $password));
+                    $this->fail('The method does not support passwords: '.$case);
+                } catch (OperationNotSupportedException) {
+                    continue;
+                }
+            }
+
+            $isAnyMethod = true;
+            $options = new ExtractOptions(password: $password);
+            $wrongOptions = new ExtractOptions(password: 'wrong');
+            $target = $this->target.$case;
+
+            $this->assertPasswordError(false, $file, fn () => $distill->extract($file, $target, null, $wrongOptions), $case);
+            $this->assertFileDoesNotExist($target);
+
+            $this->assertTrue($distill->extract($file, $target, null, $options), $case);
+            $this->assertSame(array_keys(self::FILES), $this->findFiles($target), $case);
+            $this->assertStringEqualsFile($target.'/level2/4.txt', "4.txt file\n");
+
+            $options = new ExtractOptions(maxSize: 11, include: ['level2/*.txt'], password: $password);
+            $this->assertTrue($distill->extract($file, $target.'filtered', null, $options), $case);
+            $this->assertSame(['level2/4.txt'], $this->findFiles($target.'filtered'), $case);
+
+            // list
+            $entries = $distill->listEntries($file, null, $options);
+            $this->assertSame([['level2/4.txt', true]], array_map(fn (Entry $entry): array => [$entry->name, $entry->isEncrypted], $entries), $case);
+            if ($isListable) {
+                $this->assertGreaterThanOrEqual(5, count($distill->listEntries($file)), $case);
+            } else {
+                $this->assertPasswordError(true, $file, fn () => $distill->listEntries($file), $case);
+                $this->assertPasswordError(false, $file, fn () => $distill->listEntries($file, null, $wrongOptions), $case);
+            }
+        }
+
+        if (!$isAnyMethod) {
+            $this->markTestSkipped('There are no methods with passwords for this format');
+        }
+    }
+
+    public static function encryptedFilesProvider(): array
+    {
+        return [
+            'zip' => ['file_encrypted.zip', new Format\Simple\Zip(), true],
+            'old zip' => ['file_ok_encrypted.zip', new Format\Simple\Zip(), true, '123456'],
+            'zip with AES' => ['file_encrypted_aes.zip', new Format\Simple\Zip(), true],
+            '7z' => ['file_encrypted.7z', new Format\Simple\X7z(), true],
+            '7z with names' => ['file_encrypted_names.7z', new Format\Simple\X7z(), false],
+            'rar' => ['file_encrypted.rar', new Format\Simple\Rar(), true],
+            'rar with names' => ['file_encrypted_names.rar', new Format\Simple\Rar(), false],
+        ];
+    }
+
+    public function testPasswordsAreIgnoredByFilesThatAreNotEncrypted()
+    {
+        $options = new ExtractOptions(password: 'password');
+
+        foreach (['zip' => new Format\Simple\Zip(), '7z' => new Format\Simple\X7z(), 'rar' => new Format\Simple\Rar(), 'tar.gz' => new Format\Composed\TarGz()] as $extension => $format) {
+            if (!$this->distill->isFormatSupported($format)) {
+                continue;
+            }
+            $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.'.$extension, $this->target.$extension, null, $options), $extension);
+            $this->assertUncompressed($this->target.$extension, 'file_ok.'.$extension);
+        }
+    }
+
+    public function testEncryptedFileInsideAnother()
+    {
+        $this->requireOptions(new Format\Simple\Zip());
+        $file = $this->createFile('data.zip.gz', gzencode(file_get_contents($this->filesPath.'file_encrypted.zip')));
+
+        $this->assertPasswordError(true, $file, fn () => $this->distill->extract($file, $this->target));
+        $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(password: self::PASSWORD)));
+        $this->assertStringEqualsFile($this->target.'/1.txt', "1.txt file\n");
+    }
+
+    public function testPasswordsAreNotVisibleInTheCommands()
+    {
+        $method = new class() extends Method\Command\X7Zip {
+            public array $commands = [];
+
+            protected function executeCommand(string $command, & $output = null, ?string $directory = null): int
+            {
+                $this->commands[] = $command;
+
+                return parent::executeCommand($command, $output, $directory);
+            }
+
+            protected function captureCommand(string $command, & $output, ?string $input = null, & $errors = null): int
+            {
+                $this->commands[] = $command;
+
+                return parent::captureCommand($command, $output, $input, $errors);
+            }
+        };
+        if (!$method->isSupported()) {
+            $this->markTestSkipped('The 7zip command is not installed');
+        }
+
+        $file = $this->filesPath.'file_encrypted.7z';
+        $options = new ExtractOptions(include: ['1.txt'], password: self::PASSWORD);
+        $this->assertTrue($method->extractWithOptions($file, $this->target, new Format\Simple\X7z(), $options, new LimitGuard($file, $this->target, null, null)));
+
+        $this->assertGreaterThan(2, count($method->commands));
+        $this->assertStringNotContainsString('password', implode("\n", $method->commands));
+    }
+
+    protected function assertPasswordError(bool $isMissing, string $file, \Closure $function, string $message = ''): void
+    {
+        try {
+            $function();
+        } catch (PasswordException $e) {
+            $this->assertSame([$isMissing, $file], [$e->isMissing(), $e->getFilename()], $message);
+
+            return;
+        }
+
+        $this->fail('The password should not be valid: '.$message);
+    }
+
+    /**
+     * Finds all the files and links of a directory, without the directories.
+     */
+    protected function findFiles(string $directory): array
+    {
+        $files = [];
+        if (is_dir($directory)) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                $files[] = substr($file->getPathname(), strlen($directory) + 1);
+            }
+        }
+        sort($files);
+
+        return $files;
     }
 
     /**

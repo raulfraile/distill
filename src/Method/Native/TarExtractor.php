@@ -15,6 +15,7 @@ namespace Distill\Method\Native;
 
 use Distill\Entry;
 use Distill\Exception;
+use Distill\ExtractOptions;
 use Distill\Format\FormatInterface;
 use Distill\Format\Simple\Tar;
 use Distill\Method\AbstractMethod;
@@ -366,11 +367,28 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
      */
     protected function extractMembers($fileHandler, string $filename, string $target): void
     {
+        // files that are not selected, but have links that are
+        $linkedFiles = $this->findLinkedFiles($fileHandler, $filename);
         $hardlinks = [];
         $directories = [];
 
         foreach ($this->readMembers($fileHandler, $filename) as $fields) {
             $name = $fields['name'];
+            if (null !== $this->options && !$this->options->matches($name)) {
+                if (!isset($linkedFiles[$name]) || !$this->hasData($fields)) {
+                    continue;
+                }
+                $name = $linkedFiles[$name];
+            }
+
+            if (self::TYPE_HARD_LINK === $fields['type'] && isset($linkedFiles[$fields['link']])) {
+                $fields['link'] = $linkedFiles[$fields['link']];
+                if ($fields['link'] === $name) {
+                    // already extracted as a file
+                    continue;
+                }
+            }
+
             $location = $this->getLocation($target, $name, $filename);
             if ($location !== $target) {
                 $this->guard?->addFile();
@@ -426,6 +444,31 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
                 $this->restoreAttributes($location, $fields);
             }
         }
+    }
+
+    /**
+     * Finds the files that are not selected, but have hard links that are. Their contents are only in the first one.
+     * @param resource $fileHandler File handler.
+     * @param string   $filename    File name.
+     *
+     * @return string[] Name of the first selected link for each file.
+     */
+    protected function findLinkedFiles($fileHandler, string $filename): array
+    {
+        if (null === $this->options || !$this->options->hasFilters()) {
+            return [];
+        }
+
+        $files = [];
+        foreach ($this->readMembers($fileHandler, $filename) as $fields) {
+            if (self::TYPE_HARD_LINK === $fields['type'] && $this->options->matches($fields['name'])
+                && !$this->options->matches($fields['link'])) {
+                $files[$fields['link']] ??= $fields['name'];
+            }
+        }
+        rewind($fileHandler);
+
+        return $files;
     }
 
     /**
@@ -533,8 +576,19 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     /**
      * {@inheritdoc}
      */
-    public function listEntries(string $file, FormatInterface $format): array
+    public function supportsOptions(FormatInterface $format, ExtractOptions $options): bool
     {
+        return true;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function listEntries(
+        string $file,
+        FormatInterface $format,
+        #[\SensitiveParameter] ?string $password = null
+    ): array {
         $fileHandler = fopen($file, 'rb');
         $entries = [];
 

@@ -35,3 +35,4 @@ $DIR/cpio.sh
 $DIR/shar.sh
 $DIR/compressors.sh
 $DIR/images.sh
+$DIR/encrypted.sh

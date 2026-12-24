@@ -15,6 +15,7 @@ namespace Distill\Method\Command;
 
 use Distill\Entry;
 use Distill\Exception;
+use Distill\ExtractOptions;
 use Distill\Format;
 use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
@@ -89,11 +90,31 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = '7z x -y '.escapeshellarg($file).' -o'.escapeshellarg($target);
+        // an empty password avoids being asked for it
+        $command = '7z x -y '.(null === $this->options?->password ? '-p ' : '')
+            .escapeshellarg($file).' -o'.escapeshellarg($target);
 
-        $exitCode = $this->executeCommand($command);
+        if ($this->options?->hasFilters()) {
+            $entries = $this->listEntries($file, $format, $this->options->password);
+            $namesFile = $this->createNamesFile($entries, $target, $format);
+            if (null === $namesFile) {
+                return true;
+            }
+            $command .= ' -spd -scsUTF-8 -i@'.escapeshellarg(stream_get_meta_data($namesFile)['uri']);
+        }
+
+        $this->input = null === $this->options?->password ? null : $this->options->password."\n";
+        try {
+            $exitCode = $this->executeCommand($command, $output);
+        } finally {
+            $this->input = null;
+        }
 
         if (self::EXIT_CODE_FATAL_ERROR === $exitCode) {
+            if ($this->isPasswordError(implode("\n", $output ?? []))) {
+                throw new Exception\IO\Input\PasswordException($file, null === $this->options?->password);
+            }
+
             throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH);
         }
 
@@ -215,16 +236,28 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
     /**
      * {@inheritdoc}
      */
-    public function listEntries(string $file, Format\FormatInterface $format): array
-    {
+    public function listEntries(
+        string $file,
+        Format\FormatInterface $format,
+        #[\SensitiveParameter] ?string $password = null
+    ): array {
         // dates are printed in the local time
-        $exitCode = $this->captureCommand('TZ=UTC 7z l -slt -ba -sccUTF-8 '.escapeshellarg($file), $output);
+        $exitCode = $this->captureCommand(
+            'TZ=UTC 7z l -slt -ba -sccUTF-8 '.(null === $password ? '-p ' : '').escapeshellarg($file),
+            $output,
+            null === $password ? null : $password."\n",
+            $errors
+        );
         if (!in_array($exitCode, [self::EXIT_CODE_OK, self::EXIT_CODE_WARNING], true)) {
+            if ($this->isPasswordError($output.$errors)) {
+                throw new Exception\IO\Input\PasswordException($file, null === $password);
+            }
+
             throw new Exception\IO\Input\FileCorruptedException($file);
         }
 
         $entries = [];
-        foreach (preg_split('/^Path = /m', $output, -1, PREG_SPLIT_NO_EMPTY) as $block) {
+        foreach (array_slice(preg_split('/^Path = /m', $output), 1) as $block) {
             [$name, $properties] = explode("\n", $block, 2) + [1 => ''];
             preg_match_all('/^([A-Z][A-Za-z ]*) = (.*)$/m', $properties, $matches);
             $properties = array_combine($matches[1], $matches[2]);
@@ -249,5 +282,26 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
         }
 
         return $entries;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function supportsOptions(Format\FormatInterface $format, ExtractOptions $options): bool
+    {
+        return function_exists('proc_open');
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function formatName(string $name): ?string
+    {
+        // it ignores the spaces around the names, unless they are quoted
+        if (1 !== preg_match('/^[\s"]|\s$/', $name)) {
+            return $name;
+        }
+
+        return str_contains($name, '"') ? null : '"'.$name.'"';
     }
 }

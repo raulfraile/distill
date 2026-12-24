@@ -29,11 +29,18 @@ trait OptionsTrait
     protected ?LimitGuard $guard = null;
 
     /**
+     * Options, NULL if there are not any.
+     * @var ExtractOptions|null
+     */
+    protected ?ExtractOptions $options = null;
+
+    /**
      * {@inheritdoc}
      */
     public function supportsOptions(FormatInterface $format, ExtractOptions $options): bool
     {
-        return true;
+        // methods for a single file cannot select files, and their formats do not have passwords
+        return !$options->hasFilters();
     }
 
     /**
@@ -47,11 +54,13 @@ trait OptionsTrait
         LimitGuard $guard
     ): bool {
         $this->guard = $guard;
+        $this->options = $options;
 
         try {
             return $this->extract($file, $target, $format);
         } finally {
             $this->guard = null;
+            $this->options = null;
         }
     }
 

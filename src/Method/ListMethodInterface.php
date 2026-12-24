@@ -25,8 +25,15 @@ interface ListMethodInterface extends MethodInterface
      * Lists the contents of a file.
      * @param string          $file   Compressed file.
      * @param FormatInterface $format Format, supported by the method.
+     * @param string|null     $password Password, NULL if there is not any.
+     *
+     * @throws \Distill\Exception\IO\Input\PasswordException If a password is needed to list the contents.
      *
      * @return Entry[]
      */
-    public function listEntries(string $file, FormatInterface $format): array;
+    public function listEntries(
+        string $file,
+        FormatInterface $format,
+        #[\SensitiveParameter] ?string $password = null
+    ): array;
 }
