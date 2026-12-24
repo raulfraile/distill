@@ -15,7 +15,6 @@ namespace Distill\Method\Command;
 
 use Distill\Exception;
 use Distill\Format;
-use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
 
 /**
@@ -31,6 +30,54 @@ class X7Zip extends AbstractCommandMethod
     const EXIT_CODE_BAD_COMMAND_LINE_ARGUMENTS = 7;
     const EXIT_CODE_NOT_ENOUGH_MEMORY = 8;
     const EXIT_CODE_PROCESS_STOPPED = 255;
+
+    /**
+     * Patterns to look for each format, by name and main extension, in the list that the command prints.
+     */
+    private const FORMATS = [
+        Format\Simple\X7z::class => '7z\s+7z',
+        Format\Simple\Arj::class => 'Arj\s+arj',
+        Format\Simple\Bz2::class => 'bzip2\s+bz2',
+        Format\Simple\Cab::class => 'Cab\s+cab',
+        Format\Simple\Chm::class => 'Chm\s+chm',
+        Format\Simple\Cpio::class => 'Cpio\s+cpio',
+        Format\Simple\Deb::class => 'Ar\s+ar|Deb\s+deb',
+        Format\Simple\Dmg::class => 'Dmg\s+dmg',
+        // self-extracting archives and installers. For other programs, it extracts their sections
+        Format\Simple\Exe::class => 'PE\s+exe',
+        Format\Simple\Gz::class => 'gzip\s+gz',
+        Format\Simple\Hfs::class => 'HFS\s+hfs',
+        Format\Simple\Img::class => 'FAT\s+fat',
+        Format\Simple\Iso::class => 'Iso\s+iso',
+        Format\Simple\Lzh::class => 'Lzh\s+lzh',
+        Format\Simple\Lzma::class => 'lzma\s+lzma',
+        Format\Simple\Msi::class => 'Compound\s+msi',
+        Format\Simple\Qcow2::class => 'QCOW\s+qcow',
+        Format\Simple\Rar::class => 'Rar\s+rar',
+        Format\Simple\Rpm::class => 'Rpm\s+rpm',
+        Format\Simple\Squashfs::class => 'SquashFS\s+squashfs',
+        Format\Simple\Tar::class => 'tar\s+tar',
+        Format\Simple\Vhd::class => 'VHD\s+vhd',
+        Format\Simple\Vmdk::class => 'VMDK\s+vmdk',
+        Format\Simple\Wim::class => 'wim\s+wim',
+        Format\Simple\Xar::class => 'Xar\s+xar',
+        Format\Simple\Xz::class => 'xz\s+xz',
+        Format\Simple\Z::class => 'Z\s+z',
+        Format\Simple\Zip::class => 'zip\s+zip',
+        Format\Simple\Zst::class => 'zstd\s+zst',
+    ];
+
+    /**
+     * Output of the command that lists the available formats.
+     * @var string|null
+     */
+    protected ?string $availableFormats = null;
+
+    /**
+     * Whether rar files can be extracted.
+     * @var bool|null
+     */
+    protected ?bool $rarSupported = null;
 
     /**
      * {@inheritdoc}
@@ -84,32 +131,14 @@ class X7Zip extends AbstractCommandMethod
      */
     public function isFormatSupported(Format\FormatInterface $format): bool
     {
-        // Windows systems:
-        //  - Supports:
-        //     - Packing / unpacking: 7z, xz, bz2, gz, tar, zip and wim.
-        //     - Unpacking only: arj, cab, chm, cpio, CramFS, deb, dmg, fat, hfs, iso, lzh, lzma, mbr, msi, nsis, ntfs, rar, rpm, SquashFS, udf, vhd, wim, xar and z.
-        // In Unix systems, a port of 7-Zip is used: p7zip, and is divided in 3 packages:
-        //  - p7zip: Only provides support for 7z files
-        //  - p7zip-full: Provides support for many other formats (rar not included)
-        //  - p7zip-rar: Provides support for rar files
-
-        if ($format instanceof Format\Simple\X7z) {
-            return true;
-        }
-
-        $osType = $this->getOsType();
-
-        if ($this->couldBeSupported($format)) {
-            if (AbstractMethod::OS_TYPE_WINDOWS === $osType) {
-                return true;
-            }
-
-            if (AbstractMethod::OS_TYPE_UNIX === $osType || AbstractMethod::OS_TYPE_DARWIN === $osType) {
-                if ($format instanceof Format\Simple\Rar) {
-                    return $this->checkFormatSupport(new Format\Simple\Rar());
+        foreach (self::FORMATS as $class => $pattern) {
+            if ($format instanceof $class) {
+                if (!preg_match('/\s(?:'.$pattern.')\b/i', $this->getAvailableFormats())) {
+                    return false;
                 }
 
-                return $this->checkFormatSupport(new Format\Simple\Zip());
+                // the code to extract rar files may not be installed, even if the format is listed
+                return !$format instanceof Format\Simple\Rar || $this->isRarSupported();
             }
         }
 
@@ -117,32 +146,30 @@ class X7Zip extends AbstractCommandMethod
     }
 
     /**
-     * Checks whether the format could be supported by 7zip. Further checks should
-     * be perform if the format could be supported.
-     * @param Format\FormatInterface $format Format.
+     * Gets the formats that the installed version supports, which depend on the version and package.
      *
-     * @return bool Returns TRUE if the format could be supported, FALSE otherwise.
+     * @return string Output of the command.
      */
-    protected function couldBeSupported(Format\FormatInterface $format): bool
+    protected function getAvailableFormats(): string
     {
-        return $format instanceof Format\Simple\Arj ||
-            $format instanceof Format\Simple\Bz2    ||
-            $format instanceof Format\Simple\Cab    ||
-            $format instanceof Format\Simple\Chm    ||
-            $format instanceof Format\Simple\Cpio   ||
-            $format instanceof Format\Simple\Deb    ||
-            $format instanceof Format\Simple\Dmg    ||
-            $format instanceof Format\Simple\Gz     ||
-            $format instanceof Format\Simple\Iso    ||
-            $format instanceof Format\Simple\Lzh    ||
-            $format instanceof Format\Simple\Lzma   ||
-            $format instanceof Format\Simple\Msi    ||
-            $format instanceof Format\Simple\Rar    ||
-            $format instanceof Format\Simple\Rpm    ||
-            $format instanceof Format\Simple\Tar    ||
-            $format instanceof Format\Simple\Wim    ||
-            $format instanceof Format\Simple\Xz     ||
-            $format instanceof Format\Simple\Zip;
+        if (null === $this->availableFormats) {
+            $this->availableFormats = '';
+            if ($this->isSupported() && 0 === $this->executeCommand('7z i', $output)) {
+                $this->availableFormats = implode("\n", $output);
+            }
+        }
+
+        return $this->availableFormats;
+    }
+
+    /**
+     * Checks whether rar files can be extracted, using a sample.
+     *
+     * @return bool
+     */
+    protected function isRarSupported(): bool
+    {
+        return $this->rarSupported ??= $this->checkFormatSupport(new Format\Simple\Rar());
     }
 
     /**

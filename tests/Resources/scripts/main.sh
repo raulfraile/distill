@@ -33,3 +33,5 @@ $DIR/iso.sh
 $DIR/ar+deb.sh
 $DIR/cpio.sh
 $DIR/shar.sh
+$DIR/compressors.sh
+$DIR/images.sh

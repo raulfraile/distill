@@ -71,6 +71,7 @@ class GnuGzip extends AbstractCommandMethod
      */
     public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
-        return $format instanceof Format\Simple\Gz;
+        return $format instanceof Format\Simple\Gz
+        || $format instanceof Format\Simple\Z;
     }
 }

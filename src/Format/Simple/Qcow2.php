@@ -16,14 +16,19 @@ namespace Distill\Format\Simple;
 use Distill\Format\AbstractFormat;
 use Distill\Format\FormatInterface;
 
-class Bin extends AbstractFormat
+/**
+ * A QEMU disk image.
+ *
+ * @author Raul Fraile <raulfraile@gmail.com>
+ */
+class Qcow2 extends AbstractFormat
 {
     /**
      * {@inheritdoc}
      */
     public function getCompressionRatioLevel(): int
     {
-        return FormatInterface::RATIO_LEVEL_MIDDLE;
+        return FormatInterface::RATIO_LEVEL_LOWEST;
     }
 
     /**
@@ -31,7 +36,7 @@ class Bin extends AbstractFormat
      */
     public function getExtensions(): array
     {
-        return ['bin'];
+        return ['qcow2', 'qcow'];
     }
 
     /**

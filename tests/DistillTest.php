@@ -5,10 +5,15 @@ namespace Distill\Tests;
 use Distill\Distill;
 use Distill\Format;
 use Distill\Exception;
+use Distill\Format\FormatInterface;
 use Distill\Method\Command\Cabextract;
 use Distill\Method\Command\Gnome\Gcab;
+use Distill\Method\Command\GnuTar;
 use Distill\Method\Command\Unshar;
 use Distill\Method\Command\X7Zip;
+use Distill\Method\Extension\Pear\ArchiveTar;
+use Distill\Method\Extension\PharData;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class DistillTest extends TestCase
 {
@@ -487,5 +492,138 @@ class DistillTest extends TestCase
 
         $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.shar', $this->getTemporaryPath()));
         $this->assertUncompressed($this->getTemporaryPath(), 'file_ok.shar');
+    }
+
+    #[DataProvider('newFormatsProvider')]
+    public function testCanExtractFormatsGuessedByExtension(string $extension, FormatInterface $format, bool $isSingleFile)
+    {
+        if (!$this->distill->isFormatSupported($format)) {
+            $this->markTestSkipped($extension.' files are not supported');
+        }
+
+        $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.'.$extension, $this->getTemporaryPath()));
+        $this->assertUncompressed($this->getTemporaryPath(), 'file_ok.'.$extension, $isSingleFile);
+    }
+
+    public static function newFormatsProvider(): array
+    {
+        return [
+            'zst' => ['zst', new Format\Simple\Zst(), true],
+            'lz' => ['lz', new Format\Simple\Lz(), true],
+            'lzma' => ['lzma', new Format\Simple\Lzma(), true],
+            'z' => ['z', new Format\Simple\Z(), true],
+            'tar.zst' => ['tar.zst', new Format\Composed\TarZst(), false],
+            'tar.lz' => ['tar.lz', new Format\Composed\TarLz(), false],
+            'tar.lzma' => ['tar.lzma', new Format\Composed\TarLzma(), false],
+            'tar.z' => ['tar.z', new Format\Composed\TarZ(), false],
+            'squashfs' => ['squashfs', new Format\Simple\Squashfs(), false],
+            'img' => ['img', new Format\Simple\Img(), false],
+            'vhd' => ['vhd', new Format\Simple\Vhd(), false],
+            'vmdk' => ['vmdk', new Format\Simple\Vmdk(), false],
+            'qcow2' => ['qcow2', new Format\Simple\Qcow2(), false],
+        ];
+    }
+
+    public function testCanExtractZipFilesWithOtherExtensions()
+    {
+        $this->filesystem->mkdir($this->getTemporaryPath());
+
+        foreach (['docx', 'apk', 'whl'] as $extension) {
+            $file = $this->getTemporaryPath().'/file.'.$extension;
+            copy($this->filesPath.'file_ok.zip', $file);
+
+            $this->assertTrue($this->distill->extract($file, $this->getTemporaryPath().'/'.$extension));
+            $this->assertUncompressed($this->getTemporaryPath().'/'.$extension, 'file_ok.zip');
+        }
+    }
+
+    public function testCanExtractXarFiles()
+    {
+        if (!$this->distill->isFormatSupported(new Format\Simple\Xar())) {
+            $this->markTestSkipped('xar files are not supported');
+        }
+
+        $toc = '<?xml version="1.0" encoding="UTF-8"?><xar><toc><file id="1"><data><length>7</length><offset>0</offset>'
+            .'<size>7</size><encoding style="application/octet-stream"/></data><type>file</type><name>a.txt</name></file></toc></xar>';
+        $header = 'xar!'.pack('nnJJN', 28, 1, strlen(gzcompress($toc)), strlen($toc), 0);
+        $file = $this->createFile('data.pkg', $header.gzcompress($toc).'content');
+
+        $this->assertTrue($this->distill->extract($file, $this->getTemporaryPath().'/target'));
+        $this->assertStringEqualsFile($this->getTemporaryPath().'/target/a.txt', 'content');
+    }
+
+    public function testCanExtractSelfExtractingFiles()
+    {
+        if (!$this->distill->isFormatSupported(new Format\Simple\Exe())) {
+            $this->markTestSkipped('exe files are not supported');
+        }
+
+        // a zip file after a program
+        $file = $this->createFile('data.exe', str_pad('MZ', 600, "\0").file_get_contents($this->filesPath.'file_ok.zip'));
+
+        $this->assertTrue($this->distill->extract($file, $this->getTemporaryPath().'/target'));
+        $this->assertUncompressed($this->getTemporaryPath().'/target', 'file_ok.zip');
+    }
+
+    #[DataProvider('composedFormatsProvider')]
+    public function testComposedFormatsAreExtractedInPartsWhenThereIsNoMethodForThem(string $extension, FormatInterface $format)
+    {
+        foreach ([GnuTar::getName(), PharData::getName(), ArchiveTar::getName()] as $method) {
+            $this->distill->disableMethod($method);
+        }
+
+        if (!$this->distill->isFormatSupported($format)) {
+            $this->markTestSkipped($extension.' files are not supported');
+        }
+
+        $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.'.$extension, $this->getTemporaryPath()));
+        // it also checks that there are not any temporary files
+        $this->assertUncompressed($this->getTemporaryPath(), 'file_ok.'.$extension);
+        $this->assertSame([], glob($this->getTemporaryPath().'/.distill-*'));
+    }
+
+    public static function composedFormatsProvider(): array
+    {
+        return [
+            'tar.gz' => ['tar.gz', new Format\Composed\TarGz()],
+            'tar.bz2' => ['tar.bz2', new Format\Composed\TarBz2()],
+            'tar.xz' => ['tar.xz', new Format\Composed\TarXz()],
+            'tar.zst' => ['tar.zst', new Format\Composed\TarZst()],
+            'tar.lz' => ['tar.lz', new Format\Composed\TarLz()],
+            'tar.lzma' => ['tar.lzma', new Format\Composed\TarLzma()],
+            'tar.z' => ['tar.z', new Format\Composed\TarZ()],
+        ];
+    }
+
+    public function testCorruptedPartsAreReportedWithTheOriginalFile()
+    {
+        $file = $this->createFile('data.zip.gz', gzencode('this is not a zip file'));
+
+        try {
+            $this->distill->extract($file, $this->getTemporaryPath().'/target');
+            $this->fail('The file should not be valid');
+        } catch (Exception\IO\Input\FileCorruptedException $e) {
+            $this->assertSame($file, $e->getFilename());
+            $this->assertSame([], glob($this->getTemporaryPath().'/target/.distill-*'));
+        }
+    }
+
+    public function testRelativePaths()
+    {
+        if (!$this->distill->isFormatSupported(new Format\Simple\Ar())) {
+            $this->markTestSkipped('ar files are not supported');
+        }
+
+        $this->createFile('data.ar', file_get_contents($this->filesPath.'file_ok.ar'));
+        $workingDirectory = getcwd();
+        chdir($this->getTemporaryPath());
+
+        try {
+            $this->assertTrue($this->distill->extract('data.ar', 'target'));
+        } finally {
+            chdir($workingDirectory);
+        }
+
+        $this->assertUncompressed($this->getTemporaryPath().'/target', 'file_ok.ar');
     }
 }

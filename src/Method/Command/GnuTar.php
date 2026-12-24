@@ -28,6 +28,26 @@ class GnuTar extends AbstractCommandMethod
     const EXIT_CODE_FATAL_ERROR = 2;
 
     /**
+     * Option for each compression, and the commands that GNU tar can use to decompress it.
+     */
+    private const COMPRESSIONS = [
+        Format\Composed\TarBz2::class => ['-j', ['bzip2', 'lbzip2']],
+        Format\Composed\TarGz::class => ['-z', ['gzip']],
+        Format\Composed\TarXz::class => ['-J', ['xz']],
+        Format\Composed\TarZst::class => ['--zstd', ['zstd']],
+        Format\Composed\TarLzma::class => ['--lzma', ['lzma', 'xz']],
+        Format\Composed\TarLz::class => ['--lzip', ['lzip']],
+        // gzip can read them, and it is more common than the compress command that -Z needs
+        Format\Composed\TarZ::class => ['--use-compress-program=gzip', ['gzip']],
+    ];
+
+    /**
+     * Whether each compression is supported.
+     * @var bool[]
+     */
+    protected array $supportedCompressions = [];
+
+    /**
      * {@inheritdoc}
      */
     public function extract(string $file, string $target, Format\FormatInterface $format): bool
@@ -36,17 +56,12 @@ class GnuTar extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $tarOptions = ['x', 'v', 'f'];
-
-        if ($format instanceof Format\Composed\TarBz2) {
-            array_unshift($tarOptions, 'j');
-        } elseif ($format instanceof Format\Composed\TarGz) {
-            array_unshift($tarOptions, 'z');
-        } elseif ($format instanceof Format\Composed\TarXz) {
-            array_unshift($tarOptions, 'J');
-        }
-
-        $command = sprintf("tar -%s %s -C %s", implode('', $tarOptions), escapeshellarg($file), escapeshellarg($target));
+        $command = sprintf(
+            'tar %s -xvf %s -C %s',
+            self::COMPRESSIONS[$format::getClass()][0] ?? '',
+            escapeshellarg($file),
+            escapeshellarg($target)
+        );
 
         $exitCode = $this->executeCommand($command);
 
@@ -82,9 +97,42 @@ class GnuTar extends AbstractCommandMethod
      */
     public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
-        return $format instanceof Format\Simple\Tar
-        || $format instanceof Format\Composed\TarBz2
-        || $format instanceof Format\Composed\TarGz
-        || $format instanceof Format\Composed\TarXz;
+        if (null === $format || !$this->isSupported()) {
+            return false;
+        }
+
+        $class = $format::getClass();
+        if (isset(self::COMPRESSIONS[$class])) {
+            return $this->supportedCompressions[$class] ??= $this->isCompressionSupported($class);
+        }
+
+        return $format instanceof Format\Simple\Tar;
+    }
+
+    /**
+     * Checks whether tar can decompress a format.
+     * @param string $class Format class.
+     *
+     * @return bool
+     */
+    protected function isCompressionSupported(string $class): bool
+    {
+        $this->executeCommand('tar --version', $version);
+        if (!str_contains(implode('', $version), 'GNU tar')) {
+            // bsdtar and busybox do not need other commands for the most common ones
+            return in_array($class, [
+                Format\Composed\TarBz2::class,
+                Format\Composed\TarGz::class,
+                Format\Composed\TarXz::class,
+            ], true);
+        }
+
+        foreach (self::COMPRESSIONS[$class][1] as $command) {
+            if ($this->existsCommand($command)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

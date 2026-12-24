@@ -9,7 +9,7 @@ Distill extracts files from compressed archives.
 
 Features:
 
-* Extract files from `ar`, `bz2`, `cab`, `chm`, `cpio`, `deb`, `dmg`, `epub`, `gz`, `phar`, `rar`, `shar`, `tar`, `tar.bz2`, `tar.gz`, `tar.xz`, `wim`, `7z`, `xz`, `Z` and `zip` archives.
+* Extract files from more than 40 [formats](#formats): `zip`, `rar`, `7z`, `tar`, `tar.gz`, `tar.xz`, `tar.zst`, `iso`...
 * Different decompression methods under the hood: PHP extensions, command line binaries, third-party libraries and even fallback methods in plain PHP.
 * Strategy to choose the right file in case there are more than one available format. Strategies can be
 based on minimizing bandwidth or optimizing decompression speed.
@@ -42,6 +42,35 @@ $distill->extract(__DIR__ . '/../tests/Resources/files/file_ok.zip', __DIR__ . '
 ```
 
 ## Formats
+
+Distill uses the first available option for each format, starting with the fastest.
+
+| Format | PHP extensions | Commands | Plain PHP |
+|---|---|---|---|
+| `zip`, `jar`, `epub`, `apk`, `war`, `ear`, `whl`, `xpi`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp` | `zip` | `unzip`, `7z` | |
+| `tar` | `phar` | `tar`, `7z` | Yes |
+| `tar.gz`, `tar.bz2` | `phar` | `tar` | |
+| `tar.xz`, `tar.zst`, `tar.lz`, `tar.lzma`, `tar.Z` | | `tar` | |
+| `gz` | `zlib` | `gzip`, `7z` | Yes |
+| `bz2` | `bz2` | `bzip2`, `7z` | |
+| `xz`, `lzma` | | `xz`, `7z` | |
+| `zst` | | `zstd`, `7z` | |
+| `lz` | | `lzip` | |
+| `Z` | | `gzip`, `7z` | |
+| `7z` | | `7z` | |
+| `rar` | `rar` | `unrar`, `7z` | |
+| `phar` | `phar` | | |
+| `cab` | | `cabextract`, `gcab`, `7z` | |
+| `ar`, `deb` | | `ar`, `7z` (only `deb`) | |
+| `cpio` | | `cpio`, `7z` | |
+| `shar` | | `sh`, [disabled by default](#requirements) | |
+| `arj`, `chm`, `dmg`, `exe`, `hfs`, `img`, `iso`, `lzh`, `msi`, `rpm`, `wim`, `squashfs`, `snap`, `xar`, `pkg`, `vhd`, `vmdk`, `qcow2` | | `7z` | |
+
+* Compressed `tar` files are extracted in two steps when there is no option for the whole format. For example, `tar.zst`
+  files only need `zstd`.
+* `7z` does not support every format in all its versions: Distill checks what the installed one can read.
+* The files inside `exe` files are extracted if they are self-extracting archives or installers. For any other program,
+  its internal sections are extracted.
 
 ## Strategies
 

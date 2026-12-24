@@ -17,7 +17,7 @@ use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Format;
 
 /**
- * Extracts files from bzip2 archives.
+ * Extracts files from xz and lzma files.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
@@ -71,6 +71,7 @@ class Xz extends AbstractCommandMethod
      */
     public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
-        return $format instanceof Format\Simple\Xz;
+        return $format instanceof Format\Simple\Xz
+        || $format instanceof Format\Simple\Lzma;
     }
 }
