@@ -9,10 +9,13 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Format\ComposedFormatInterface;
 use Distill\Format\FormatChain;
+use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 
 class FormatGuesser implements FormatGuesserInterface
@@ -21,13 +24,13 @@ class FormatGuesser implements FormatGuesserInterface
      * Maps extensions and formats
      * @var FormatInterface[]
      */
-    protected $extensionMap;
+    protected array $extensionMap;
 
     /**
      * Contains root extensions that may contain subextensions.
      * @var string[]
      */
-    protected $composedExtensions = [];
+    protected array $composedExtensions = [];
 
     /**
      * Constructor.
@@ -57,7 +60,7 @@ class FormatGuesser implements FormatGuesserInterface
     /**
      * {@inheritdoc}
      */
-    public function guess($file)
+    public function guess(string $file): FormatChainInterface
     {
         $extensions = $this->getExtensions($file);
 
@@ -88,7 +91,7 @@ class FormatGuesser implements FormatGuesserInterface
      *
      * @return string[] Recognized extensions.
      */
-    protected function getExtensions($file)
+    protected function getExtensions(string $file): array
     {
         $basename = strtolower(pathinfo($file, PATHINFO_BASENAME));
 

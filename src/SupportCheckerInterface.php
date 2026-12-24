@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Format\FormatChainInterface;
@@ -22,7 +24,7 @@ interface SupportCheckerInterface
      *
      * @return boolean TRUE if it is supported, FALSE otherwise.
      */
-    public function isFormatSupported(FormatInterface $format);
+    public function isFormatSupported(FormatInterface $format): bool;
 
     /**
      * Checks if there are supported methods for all the format chain.
@@ -30,7 +32,7 @@ interface SupportCheckerInterface
      *
      * @return boolean TRUE if it is supported, FALSE otherwise.
      */
-    public function isFormatChainSupported(FormatChainInterface $formatChain);
+    public function isFormatChainSupported(FormatChainInterface $formatChain): bool;
 
     /**
      * Gets all the unsupported formats in the format chain.
@@ -38,5 +40,5 @@ interface SupportCheckerInterface
      *
      * @return FormatInterface[]
      */
-    public function getUnsupportedFormatsFromChain(FormatChainInterface $formatChain);
+    public function getUnsupportedFormatsFromChain(FormatChainInterface $formatChain): array;
 }

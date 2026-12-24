@@ -5,12 +5,12 @@ namespace Distill\Tests\Format;
 use Distill\Format\FormatInterface;
 use Distill\Tests\TestCase;
 
-abstract class AbstractFormatTest extends TestCase
+abstract class AbstractFormatTestCase extends TestCase
 {
     /** @var FormatInterface $format */
     protected $format;
 
-    public function setUp()
+    public function setUp(): void
     {
     }
 

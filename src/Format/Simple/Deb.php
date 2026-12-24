@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format\Simple;
 
 
@@ -17,7 +19,7 @@ class Deb extends Ar
     /**
      * {@inheritdoc}
      */
-    public function getExtensions()
+    public function getExtensions(): array
     {
         return ['deb', 'udeb'];
     }
@@ -25,8 +27,8 @@ class Deb extends Ar
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
-        return get_class();
+        return self::class;
     }
 }

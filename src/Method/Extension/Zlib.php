@@ -9,12 +9,15 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Extension;
 
 use Distill\Exception;
 use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
+use Distill\Method\Native\GzipExtractor\FileHeader;
 
 /**
  * Extracts files from gz archives using the zlib extension.
@@ -26,7 +29,7 @@ class Zlib extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, Format\FormatInterface $format)
+    public function extract(string $file, string $target, Format\FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
@@ -36,7 +39,7 @@ class Zlib extends AbstractMethod
 
         $originalFilename = $this->getOriginalFilename($file);
         if (null === $originalFilename) {
-            $originalFilename = basename($file);
+            $originalFilename = pathinfo($file, PATHINFO_FILENAME);
         }
 
         $source = gzopen($file, 'rb');
@@ -55,7 +58,7 @@ class Zlib extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         if (null === $this->supported) {
             $this->supported = extension_loaded('zlib');
@@ -67,25 +70,25 @@ class Zlib extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(Format\FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_LOW;
     }
 
-    public function isFormatSupported(Format\FormatInterface $format)
+    public function isFormatSupported(Format\FormatInterface $format): bool
     {
         return $format instanceof Format\Simple\Gz;
     }
 
-    protected function isValid($file)
+    protected function isValid(string $file): bool
     {
         $fileHandler = fopen($file, 'rb');
         if (false === $fileHandler) {
@@ -98,28 +101,17 @@ class Zlib extends AbstractMethod
         return '1f8b' === $magicNumber;
     }
 
-    protected function getOriginalFilename($file)
+    protected function getOriginalFilename(string $file): ?string
     {
         $fileHandler = fopen($file, 'rb');
         if (false === $fileHandler) {
-            return false;
+            return null;
         }
 
-        fseek($fileHandler, 3);
-        $flags = bin2hex(fread($fileHandler, 1));
-
-        $mask = 0x08;
-        $name = '';
-
-        if (($flags & $mask) === $mask) {
-            fseek($fileHandler, 6, SEEK_CUR);
-            while (($char = fread($fileHandler, 1)) != "\0") {
-                $name .= $char;
-            }
+        try {
+            return FileHeader::createFromResource($file, $fileHandler)->getSafeOriginalFilename();
+        } finally {
+            fclose($fileHandler);
         }
-
-        fclose($fileHandler);
-
-        return $name;
     }
 }

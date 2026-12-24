@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 interface ComposedFormatInterface extends FormatInterface
@@ -18,11 +20,11 @@ interface ComposedFormatInterface extends FormatInterface
      *
      * @return FormatInterface[] List of formats.
      */
-    public function getComposedFormats();
+    public function getComposedFormats(): array;
 
     /**
      * Gets the canonical extension for the format.
-     * @return mixed
+     * @return string
      */
-    public function getCanonicalExtension();
+    public function getCanonicalExtension(): string;
 }

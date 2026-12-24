@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Command;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
@@ -24,13 +26,17 @@ class Cpio extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, Format\FormatInterface $format)
+    public function extract(string $file, string $target, Format\FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
 
-        $command = sprintf("cd %s && cpio -idv -F %s", escapeshellarg($target), escapeshellarg($file));
+        // GNU cpio writes outside the target directory by default. BSD cpio does not, and lacks the option
+        $this->executeCommand('cpio --version', $version);
+        $options = str_contains(implode('', $version), 'GNU') ? '--no-absolute-filenames ' : '';
+
+        $command = sprintf("cd %s && cpio -idv %s-F %s", escapeshellarg($target), $options, escapeshellarg($file));
         $exitCode = $this->executeCommand($command);
 
         if ($exitCode > 0) {
@@ -43,7 +49,7 @@ class Cpio extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         if (null === $this->supported) {
             $this->supported = $this->existsCommand('cpio');
@@ -55,15 +61,15 @@ class Cpio extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(Format\FormatInterface $format = null)
+    public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
         return $format instanceof Format\Simple\Cpio;
     }

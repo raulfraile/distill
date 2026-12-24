@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Command;
 
 use Distill\Exception;
@@ -33,12 +35,12 @@ class X7Zip extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, Format\FormatInterface $format)
+    public function extract(string $file, string $target, Format\FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = '7z x -y '.escapeshellarg($file).' -o'.$target;
+        $command = '7z x -y '.escapeshellarg($file).' -o'.escapeshellarg($target);
 
         $exitCode = $this->executeCommand($command);
 
@@ -52,7 +54,7 @@ class X7Zip extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         if (null === $this->supported) {
             $this->supported = $this->existsCommand('7z');
@@ -64,15 +66,15 @@ class X7Zip extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(Format\FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_HIGHEST;
     }
@@ -80,7 +82,7 @@ class X7Zip extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(Format\FormatInterface $format)
+    public function isFormatSupported(Format\FormatInterface $format): bool
     {
         // Windows systems:
         //  - Supports:
@@ -121,7 +123,7 @@ class X7Zip extends AbstractCommandMethod
      *
      * @return bool Returns TRUE if the format could be supported, FALSE otherwise.
      */
-    protected function couldBeSupported(Format\FormatInterface $format)
+    protected function couldBeSupported(Format\FormatInterface $format): bool
     {
         return $format instanceof Format\Simple\Arj ||
             $format instanceof Format\Simple\Bz2    ||
@@ -149,7 +151,7 @@ class X7Zip extends AbstractCommandMethod
      *
      * @return bool Returns TRUE if the format is supported, FALSE otherwise.
      */
-    protected function checkFormatSupport(Format\FormatInterface $format)
+    protected function checkFormatSupport(Format\FormatInterface $format): bool
     {
         $samples = $format->getSamples();
 
@@ -161,7 +163,7 @@ class X7Zip extends AbstractCommandMethod
             return false;
         }
 
-        $exitCode = $this->executeCommand('7z t '.$samples[Format\FormatInterface::SAMPLE_REGULAR]);
+        $exitCode = $this->executeCommand('7z t '.escapeshellarg($samples[Format\FormatInterface::SAMPLE_REGULAR]));
 
         return 0 === $exitCode;
     }

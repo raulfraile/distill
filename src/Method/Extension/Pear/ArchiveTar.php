@@ -9,14 +9,17 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Extension\Pear;
 
+use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
 
 /**
- * Extracts files from bzip2 archives.
+ * Extracts files from tar archives using PEAR Archive_Tar.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
@@ -25,22 +28,26 @@ class ArchiveTar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, Format\FormatInterface $format)
+    public function extract(string $file, string $target, Format\FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
-        $tar = new \Archive_Tar($file, true);
+        // the compression is guessed from the contents
+        $tar = new \Archive_Tar($file);
+        if (true !== $tar->extract($target)) {
+            throw new FileCorruptedException($file);
+        }
 
-        return $tar->extract($target);
+        return true;
     }
 
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         if (null === $this->supported) {
-            $this->supported = class_exists('\\ArchiveTar');
+            $this->supported = class_exists('\\Archive_Tar');
         }
 
         return $this->supported;
@@ -49,15 +56,15 @@ class ArchiveTar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(Format\FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_MIDDLE;
     }
@@ -65,7 +72,7 @@ class ArchiveTar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(Format\FormatInterface $format)
+    public function isFormatSupported(Format\FormatInterface $format): bool
     {
         return $format instanceof Format\Simple\Tar
         || $format instanceof Format\Composed\TarBz2

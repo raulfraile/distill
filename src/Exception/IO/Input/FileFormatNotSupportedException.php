@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception\IO\Input;
 
 use Distill\Exception\IO\Exception as IOException;
@@ -20,22 +22,22 @@ class FileFormatNotSupportedException extends IOException
      * Filename.
      * @var string
      */
-    protected $filename;
+    protected string $filename;
 
     /**
      * Format.
      * @var FormatInterface
      */
-    protected $format;
+    protected FormatInterface $format;
 
     /**
      * Constructor
      * @param string          $filename Filename
      * @param FormatInterface $format   Format
      * @param int             $code     Exception code
-     * @param \Exception      $previous Previous exception
+     * @param \Throwable      $previous Previous exception
      */
-    public function __construct($filename, FormatInterface $format, $code = 0, \Exception $previous = null)
+    public function __construct(string $filename, FormatInterface $format, int $code = 0, ?\Throwable $previous = null)
     {
         $this->filename = $filename;
         $this->format = $format;
@@ -50,7 +52,7 @@ class FileFormatNotSupportedException extends IOException
      *
      * @return string Filename.
      */
-    public function getFilename()
+    public function getFilename(): string
     {
         return $this->filename;
     }
@@ -58,7 +60,7 @@ class FileFormatNotSupportedException extends IOException
     /**
      * @return FormatInterface
      */
-    public function getFormat()
+    public function getFormat(): FormatInterface
     {
         return $this->format;
     }

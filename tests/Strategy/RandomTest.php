@@ -12,7 +12,7 @@ class RandomTest extends TestCase
     /** @var Random $strategy  */
     protected $strategy;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->strategy = new Random();
 

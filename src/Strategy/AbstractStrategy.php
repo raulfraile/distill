@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Strategy;
 
 use Distill\FileInterface;
@@ -22,10 +24,10 @@ abstract class AbstractStrategy implements StrategyInterface
     /**
      * {@inheritdoc}
      */
-    public function getPreferredFilesOrdered(array $files, array $methods = [])
+    public function getPreferredFilesOrdered(array $files, array $methods = []): array
     {
         usort($files, function (FileInterface $file1, FileInterface $file2) use ($methods) {
-            return static::order($file1, $file2, $methods);
+            return $this->order($file1, $file2, $methods);
         });
 
         return $files;
@@ -37,7 +39,7 @@ abstract class AbstractStrategy implements StrategyInterface
      *
      * @return int
      */
-    protected function getMaxUncompressionSpeedFormat(FormatInterface $format, array $methods)
+    protected function getMaxUncompressionSpeedFormat(FormatInterface $format, array $methods): int
     {
         $maxSpeed = MethodInterface::SPEED_LEVEL_LOWEST;
 
@@ -58,7 +60,7 @@ abstract class AbstractStrategy implements StrategyInterface
         return $maxSpeed;
     }
 
-    protected function getMaxUncompressionSpeedFormatChain(FormatChainInterface $formatChain, array $methods)
+    protected function getMaxUncompressionSpeedFormatChain(FormatChainInterface $formatChain, array $methods): int
     {
         $maxSpeed = MethodInterface::SPEED_LEVEL_LOWEST;
 
@@ -77,7 +79,7 @@ abstract class AbstractStrategy implements StrategyInterface
      *
      * @return int
      */
-    protected function order(FileInterface $file1, FileInterface $file2, array $methods)
+    protected function order(FileInterface $file1, FileInterface $file2, array $methods): int
     {
         $priority1 = $this->getPriorityValueForFile($file1, $methods);
         $priority2 = $this->getPriorityValueForFile($file2, $methods);
@@ -91,10 +93,10 @@ abstract class AbstractStrategy implements StrategyInterface
 
     /**
      * Gets the priority value for a format.
-     * @param FileInterface     $format  File.
+     * @param FileInterface     $file    File.
      * @param MethodInterface[] $methods Available methods.
      *
      * @return float
      */
-    abstract protected function getPriorityValueForFile(FileInterface $file, array $methods);
+    abstract protected function getPriorityValueForFile(FileInterface $file, array $methods): float;
 }

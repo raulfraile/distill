@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Exception\FormatGuesserRequiredException;
@@ -24,37 +26,37 @@ class Chooser
      * Strategy.
      * @var StrategyInterface
      */
-    protected $strategy;
+    protected ?StrategyInterface $strategy;
 
     /**
      * Format guesser.
      * @var FormatGuesserInterface
      */
-    protected $formatGuesser;
+    protected ?FormatGuesserInterface $formatGuesser;
 
     /**
      * Support checker.
      * @var SupportCheckerInterface
      */
-    protected $supportChecker;
+    protected SupportCheckerInterface $supportChecker;
 
     /**
      * Files to choose from.
      * @var FileInterface[]
      */
-    protected $files;
+    protected array $files = [];
 
     /**
      * Whether or not to exclude unsupported files.
      * @var boolean
      */
-    protected $excludeUnsupported;
+    protected bool $excludeUnsupported;
 
     /**
      * Available methods.
      * @var MethodInterface[]
      */
-    protected $methods;
+    protected array $methods;
 
     /**
      * Constructor.
@@ -65,8 +67,8 @@ class Chooser
      */
     public function __construct(
         SupportCheckerInterface $supportChecker,
-        StrategyInterface $strategy = null,
-        FormatGuesserInterface $formatGuesser = null,
+        ?StrategyInterface $strategy = null,
+        ?FormatGuesserInterface $formatGuesser = null,
         array $methods = [])
     {
         $this->strategy = $strategy;
@@ -80,9 +82,9 @@ class Chooser
      * Sets the format guesser.
      * @param FormatGuesserInterface $formatGuesser Format guesser
      *
-     * @return Chooser
+     * @return $this
      */
-    public function setFormatGuesser($formatGuesser)
+    public function setFormatGuesser(FormatGuesserInterface $formatGuesser): static
     {
         $this->formatGuesser = $formatGuesser;
 
@@ -93,9 +95,9 @@ class Chooser
      * Sets the strategy.
      * @param StrategyInterface $strategy Strategy
      *
-     * @return Chooser
+     * @return $this
      */
-    public function setStrategy($strategy)
+    public function setStrategy(StrategyInterface $strategy): static
     {
         $this->strategy = $strategy;
 
@@ -107,18 +109,18 @@ class Chooser
      *
      * @return StrategyInterface Current strategy
      */
-    public function getStrategy()
+    public function getStrategy(): ?StrategyInterface
     {
         return $this->strategy;
     }
 
     /**
      * Sets the files to choose from.
-     * @param FileInterface[] $files Files.
+     * @param iterable<string> $files Files.
      *
-     * @return Chooser
+     * @return $this
      */
-    public function setFiles($files)
+    public function setFiles(iterable $files): static
     {
         $this->files = [];
 
@@ -135,9 +137,9 @@ class Chooser
      * @param FormatChainInterface|null $formatChain Format. If null, it is guessed.
      *
      * @throws FormatGuesserRequiredException
-     * @return Chooser
+     * @return $this
      */
-    public function addFile($filename, FormatChainInterface $formatChain = null)
+    public function addFile(string $filename, ?FormatChainInterface $formatChain = null): static
     {
         if (null === $formatChain) {
             if (null === $this->formatGuesser) {
@@ -161,9 +163,9 @@ class Chooser
      *
      * @throws FormatGuesserRequiredException
      *
-     * @return Chooser
+     * @return $this
      */
-    public function addFilesWithDifferentExtensions($basename, array $extensions, array $formatChains = [])
+    public function addFilesWithDifferentExtensions(string $basename, array $extensions, array $formatChains = []): static
     {
         if (!empty($formatChains) && count($extensions) != count($formatChains)) {
             throw new InvalidArgumentException('formatChains', 'If present, it must contain the same number of elements as extensions passed');
@@ -192,7 +194,7 @@ class Chooser
      *
      * @return FileInterface[] Files
      */
-    public function getFiles()
+    public function getFiles(): array
     {
         return $this->files;
     }
@@ -200,9 +202,9 @@ class Chooser
     /**
      * Exclude files of not supported formats. This is the default behaviour.
      *
-     * @return Chooser
+     * @return $this
      */
-    public function excludeUnsupportedFormats()
+    public function excludeUnsupportedFormats(): static
     {
         $this->excludeUnsupported = true;
 
@@ -212,9 +214,9 @@ class Chooser
     /**
      * Include files of not supported formats.
      *
-     * @return Chooser
+     * @return $this
      */
-    public function includeUnsupportedFormats()
+    public function includeUnsupportedFormats(): static
     {
         $this->excludeUnsupported = false;
 
@@ -227,7 +229,7 @@ class Chooser
      *
      * @return FileInterface Preferred file
      */
-    public function getPreferredFile()
+    public function getPreferredFile(): ?FileInterface
     {
         $preferredFiles = $this->getPreferredFilesOrdered();
 
@@ -244,7 +246,7 @@ class Chooser
      *
      * @return FileInterface[]
      */
-    public function getPreferredFilesOrdered()
+    public function getPreferredFilesOrdered(): array
     {
         if (null === $this->strategy) {
             throw new StrategyRequiredException();

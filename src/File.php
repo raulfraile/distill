@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Format\FormatChainInterface;
@@ -19,20 +21,20 @@ class File implements FileInterface
      * File path.
      * @var string
      */
-    protected $path;
+    protected string $path;
 
     /**
      * File format.
      * @var FormatChainInterface
      */
-    protected $formatChain;
+    protected FormatChainInterface $formatChain;
 
     /**
      * Constructor.
      * @param string               $path        File path.
      * @param FormatChainInterface $formatChain Format chain.
      */
-    public function __construct($path, FormatChainInterface $formatChain)
+    public function __construct(string $path, FormatChainInterface $formatChain)
     {
         $this->path = $path;
         $this->formatChain = $formatChain;
@@ -41,7 +43,7 @@ class File implements FileInterface
     /**
      * {@inheritdoc}
      */
-    public function __toString()
+    public function __toString(): string
     {
         return $this->path;
     }
@@ -49,7 +51,7 @@ class File implements FileInterface
     /**
      * {@inheritdoc}
      */
-    public function setPath($path)
+    public function setPath(string $path): static
     {
         $this->path = $path;
 
@@ -59,7 +61,7 @@ class File implements FileInterface
     /**
      * {@inheritdoc}
      */
-    public function getPath()
+    public function getPath(): string
     {
         return $this->path;
     }
@@ -67,7 +69,7 @@ class File implements FileInterface
     /**
      * {@inheritdoc}
      */
-    public function setFormatChain(FormatChainInterface $formatChain)
+    public function setFormatChain(FormatChainInterface $formatChain): static
     {
         $this->formatChain = $formatChain;
 
@@ -77,7 +79,7 @@ class File implements FileInterface
     /**
      * {@inheritdoc}
      */
-    public function getFormatChain()
+    public function getFormatChain(): FormatChainInterface
     {
         return $this->formatChain;
     }

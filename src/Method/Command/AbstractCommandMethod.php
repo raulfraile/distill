@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Command;
 
 use Distill\Format\FormatInterface;
@@ -24,7 +26,7 @@ abstract class AbstractCommandMethod extends AbstractMethod
      *
      * @return bool Returns TRUE when successful, FALSE otherwise
      */
-    protected function existsCommand($command, & $binaryPath = null)
+    protected function existsCommand(string $command, & $binaryPath = null): bool
     {
         if (!function_exists('exec')) {
             return false;
@@ -48,11 +50,11 @@ abstract class AbstractCommandMethod extends AbstractMethod
     /**
      * Executes a command.
      * @param string $command Command.
-     * @param string $output  Command output.
+     * @param array  $output  Command output lines.
      *
-     * @return bool Returns TRUE when successful, FALSE otherwise
+     * @return int Exit code.
      */
-    protected function executeCommand($command, & $output = null)
+    protected function executeCommand(string $command, & $output = null): int
     {
         exec($command.' 2>&1', $output, $code);
 
@@ -62,7 +64,7 @@ abstract class AbstractCommandMethod extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_HIGH;
     }

@@ -9,73 +9,47 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Exception\IO\Output\TargetDirectoryNotWritableException;
-use Distill\Extractor\ExtractorInterface;
 use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 use Distill\Extractor\Util\Filesystem;
-use Symfony\Component\Filesystem\Filesystem as SfFilesystem;
-use Distill\Strategy\StrategyInterface;
-use Pimple\Container;
 
 class Distill
 {
     /**
-     * Compressed file extractor.
-     * @var ExtractorInterface Extractor
-     */
-    protected $extractor;
-
-    /**
-     * Strategy.
-     * @var StrategyInterface
-     */
-    protected $strategy;
-
-    /**
-     * Format guesser.
-     * @var FormatGuesserInterface
-     */
-    protected $formatGuesser;
-
-    /**
-     * Files.
-     * @var FileInterface[]
-     */
-    protected $files;
-
-    /**
      * Container.
      * @var Container
      */
-    protected $container;
+    protected Container $container;
 
     /**
      * Whether or not the container has been initialized.
      * @var bool
      */
-    protected $initialized;
+    protected bool $initialized;
 
     /**
      * Disabled methods.
      * @var string[]
      */
-    protected $disabledMethods;
+    protected array $disabledMethods;
 
     /**
      * Disabled formats.
      * @var string[]
      */
-    protected $disabledFormats;
+    protected array $disabledFormats;
 
     /**
      * Filesystem object to perform fs operations.
      * @var Filesystem
      */
-    protected $filesystem;
+    protected Filesystem $filesystem;
 
     /**
      * Constructor.
@@ -83,31 +57,26 @@ class Distill
     public function __construct()
     {
         $this->initialized = false;
-        $this->disabledMethods = [];
+        // shar files are shell scripts: extracting them runs whatever they contain
+        $this->disabledMethods = [Method\Command\Unshar::getName()];
         $this->disabledFormats = [];
 
-        // uses the special, internal filesystem due to an issue with Symfony's
-        // rename across drives. This was adapted from Composer
         $this->filesystem = new Filesystem();
     }
 
     /**
-     * Initialize the DIC.
+     * Initializes the container.
      */
-    protected function initialize()
+    protected function initialize(): void
     {
-        $this->container = new Container();
-
-        $containerProvider = new ContainerProvider($this->disabledMethods, $this->disabledFormats);
-        $this->container->register($containerProvider);
-
-        $this->initialized = false;
+        $this->container = new Container($this->disabledMethods, $this->disabledFormats);
+        $this->initialized = true;
     }
 
     /**
      * Initialize the DIC if it has not been initialized already.
      */
-    protected function initializeIfNotInitialized()
+    protected function initializeIfNotInitialized(): void
     {
         if (false === $this->initialized) {
             $this->initialize();
@@ -129,7 +98,7 @@ class Distill
      *
      * @return bool
      */
-    public function extract($source, $target, FormatInterface $format = null)
+    public function extract(string $source, string $target, ?FormatInterface $format = null): bool
     {
         $this->initializeIfNotInitialized();
 
@@ -150,9 +119,9 @@ class Distill
         }
 
         if (null === $format) {
-            $formatChain = $this->container['format_guesser']->guess($source);
+            $formatChain = $this->container->createFormatGuesser()->guess($source);
 
-            if (0 === count($formatChain)) {
+            if ($formatChain->isEmpty()) {
                 throw new Exception\IO\Input\FileUnknownFormatException($source);
             }
         } else {
@@ -164,7 +133,7 @@ class Distill
             throw new Exception\IO\Input\FileFormatNotSupportedException($source, $unsupportedFormats[0]);
         }
 
-        return $this->container['extractor.extractor']->extract($source, $target, $formatChain);
+        return $this->container->createExtractor()->extract($source, $target, $formatChain);
     }
 
     /**
@@ -183,66 +152,55 @@ class Distill
      *
      * @return bool
      */
-    public function extractWithoutRootDirectory($file, $path, FormatInterface $format = null)
+    public function extractWithoutRootDirectory(string $file, string $path, ?FormatInterface $format = null): bool
     {
         $this->initializeIfNotInitialized();
 
         // extract to a temporary place
-        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid(time()).DIRECTORY_SEPARATOR;
-        $this->extract($file, $tempDirectory, $format);
+        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid((string) time());
 
-        // move directory
-        $iterator = new \FilesystemIterator($tempDirectory, \FilesystemIterator::SKIP_DOTS);
+        try {
+            $this->extract($file, $tempDirectory, $format);
 
-        $hasSingleRootDirectory = true;
-        $singleRootDirectoryName = null;
-        $numberDirectories = 0;
-
-        while ($iterator->valid() && $hasSingleRootDirectory) {
-            $uncompressedResource = $iterator->current();
-
-            if (false === $uncompressedResource->isDir()) {
-                $hasSingleRootDirectory = false;
+            $files = iterator_to_array(new \FilesystemIterator($tempDirectory, \FilesystemIterator::SKIP_DOTS), false);
+            if (1 !== count($files) || $files[0]->isLink() || !$files[0]->isDir()) {
+                // it is not a compressed file with a single directory
+                throw new Exception\IO\Output\NotSingleDirectoryException($file);
             }
 
-            $singleRootDirectoryName = $uncompressedResource->getRealPath();
-            $numberDirectories++;
-
-            if ($numberDirectories > 1) {
-                $hasSingleRootDirectory = false;
-            }
-
-            $iterator->next();
-        }
-
-        if (false === $hasSingleRootDirectory) {
-            // it is not a compressed file with a single directory
+            $this->moveDirectory($files[0]->getPathname(), $path);
+        } finally {
             $this->filesystem->remove($tempDirectory);
-
-            throw new Exception\IO\Output\NotSingleDirectoryException($file);
-        }
-
-        $workingDirectory = getcwd();
-        if ($workingDirectory === realpath($path)) {
-            if (dirname($workingDirectory) === $workingDirectory) {
-                // root directory
-                throw new TargetDirectoryNotWritableException($workingDirectory);
-            }
-            
-            chdir(dirname($workingDirectory));
-
-            $sfFilesystem = new SfFilesystem();
-            $filesRemove = new \FilesystemIterator($workingDirectory, \FilesystemIterator::SKIP_DOTS);
-            $sfFilesystem->remove($filesRemove);
-            $sfFilesystem->mirror($singleRootDirectoryName, $workingDirectory);
-
-            chdir($workingDirectory);
-        } else {
-            $this->filesystem->remove($path);
-            $this->filesystem->rename($singleRootDirectoryName, $path);
         }
 
         return true;
+    }
+
+    /**
+     * Moves a directory, replacing the target if it exists.
+     * @param string $source Source directory.
+     * @param string $target Target directory.
+     *
+     * @throws Exception\IO\Output\TargetDirectoryNotWritableException
+     */
+    protected function moveDirectory(string $source, string $target): void
+    {
+        $workingDirectory = getcwd();
+        if (false === $workingDirectory || $workingDirectory !== realpath($target)) {
+            $this->filesystem->remove($target);
+            $this->filesystem->rename($source, $target);
+
+            return;
+        }
+
+        if (dirname($workingDirectory) === $workingDirectory) {
+            // root directory
+            throw new TargetDirectoryNotWritableException($workingDirectory);
+        }
+
+        // the working directory itself must be kept
+        $this->filesystem->removeContents($workingDirectory);
+        $this->filesystem->copyDirectory($source, $workingDirectory);
     }
 
     /**
@@ -250,11 +208,11 @@ class Distill
      *
      * @return Chooser
      */
-    public function getChooser()
+    public function getChooser(): Chooser
     {
         $this->initializeIfNotInitialized();
 
-        return $this->container['chooser'];
+        return $this->container->createChooser();
     }
 
     /**
@@ -263,7 +221,7 @@ class Distill
      *
      * @return boolean
      */
-    public function isFormatSupported(FormatInterface $format)
+    public function isFormatSupported(FormatInterface $format): bool
     {
         $this->initializeIfNotInitialized();
 
@@ -276,7 +234,7 @@ class Distill
      *
      * @return boolean Returns TRUE If the chain is supported, FALSE otherwise.
      */
-    protected function isFormatChainSupported(FormatChainInterface $formatChain)
+    protected function isFormatChainSupported(FormatChainInterface $formatChain): bool
     {
         $this->initializeIfNotInitialized();
 
@@ -287,9 +245,9 @@ class Distill
      * Disables a method.
      * @param string $methodName Method name (e.g. Method\Command\Unzip::getName()).
      *
-     * @return Distill
+     * @return $this
      */
-    public function disableMethod($methodName)
+    public function disableMethod(string $methodName): static
     {
         $this->disabledMethods[] = $methodName;
         $this->initialized = false;
@@ -298,11 +256,25 @@ class Distill
     }
 
     /**
+     * Enables a method, either disabled before or by default.
+     * @param string $methodName Method name.
+     *
+     * @return $this
+     */
+    public function enableMethod(string $methodName): static
+    {
+        $this->disabledMethods = array_values(array_diff($this->disabledMethods, [$methodName]));
+        $this->initialized = false;
+
+        return $this;
+    }
+
+    /**
      * Disables a format.
      * @param  string  $formatName Format name (e.g. Format\Zip::getName()).
-     * @return Distill
+     * @return $this
      */
-    public function disableFormat($formatName)
+    public function disableFormat(string $formatName): static
     {
         $this->disabledFormats[] = $formatName;
         $this->initialized = false;
@@ -315,10 +287,10 @@ class Distill
      *
      * @return SupportCheckerInterface
      */
-    public function getSupportChecker()
+    public function getSupportChecker(): SupportCheckerInterface
     {
         $this->initializeIfNotInitialized();
 
-        return $this->container['support_checker'];
+        return $this->container->getSupportChecker();
     }
 }

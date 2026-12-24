@@ -4,11 +4,11 @@ namespace Distill\Tests\Method\Extension;
 
 use Distill\Method;
 use Distill\Format;
-use Distill\Tests\Method\AbstractMethodTest;
+use Distill\Tests\Method\AbstractMethodTestCase;
 
-class ZipTest extends AbstractMethodTest
+class ZipTest extends AbstractMethodTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->method = new Method\Extension\Zip();
 

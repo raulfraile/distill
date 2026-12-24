@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Strategy;
 
 /**
@@ -23,7 +25,7 @@ class Random implements StrategyInterface
     /**
      * {@inheritdoc}
      */
-    public static function getName()
+    public static function getName(): string
     {
         return 'random';
     }
@@ -31,7 +33,7 @@ class Random implements StrategyInterface
     /**
      * {@inheritdoc}
      */
-    public function getPreferredFilesOrdered(array $files, array $methods = [])
+    public function getPreferredFilesOrdered(array $files, array $methods = []): array
     {
         if (empty($files)) {
             return [];

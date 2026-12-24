@@ -4,11 +4,11 @@ namespace Distill\Tests\Method\Command\Unzip;
 
 use Distill\Method;
 use Distill\Format;
-use Distill\Tests\Method\AbstractMethodTest;
+use Distill\Tests\Method\AbstractMethodTestCase;
 
-class UnzipTest extends AbstractMethodTest
+class UnzipTest extends AbstractMethodTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->method = new Method\Command\Unzip();
 

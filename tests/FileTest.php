@@ -14,7 +14,7 @@ class FileTest extends TestCase
      */
     protected $file;
 
-    public function setUp()
+    public function setUp(): void
     {
         $formatChain = new Format\FormatChain([new Format\Simple\Zip()]);
         $this->file = new File('test.zip', $formatChain);

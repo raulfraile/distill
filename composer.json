@@ -20,22 +20,23 @@
         "psr-4": { "Distill\\Tests\\": "tests/" }
     },
     "require": {
-        "php": ">=5.4.0",
-        "pimple/pimple": "~3.0",
-        "symfony/filesystem": "~2.4|^3.0",
-        "symfony/process": "~2.4|^3.0"
+        "php": ">=8.2"
     },
     "require-dev": {
-        "raulfraile/ladybug": "~1.0",
-        "mockery/mockery": "0.9.1",
-        "symfony/finder": "~2.4|^3.0"
+        "mockery/mockery": "^1.6",
+        "pear/archive_tar": "^1.6",
+        "phpunit/phpunit": "^11.5"
     },
     "suggest": {
+        "ext-bz2": "Allows to uncompress bzip2 files using the bz2 functions",
+        "ext-phar": "Allows to uncompress phar and tar files using Phar and PharData",
         "ext-zip": "Allows to uncompress zip files using ZipArchive",
-        "ext-rar": "Allows to uncompress rar files using RarArchive"
+        "ext-rar": "Allows to uncompress rar files using RarArchive",
+        "ext-zlib": "Allows to uncompress gzip files using the zlib functions",
+        "pear/archive_tar": "Allows to uncompress tar files using Archive_Tar"
     },
     "archive": {
-        "exclude": ["/tests", "/examples", "/.travis.yml", "CONTRIBUTING.md"]
+        "exclude": ["/tests", "/examples", "/.github", "/CONTRIBUTING.md"]
     },
     "support": {
         "issues": "https://github.com/raulfraile/distill/issues"

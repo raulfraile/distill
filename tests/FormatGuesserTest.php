@@ -5,14 +5,14 @@ namespace Distill\Tests;
 use Distill\Format;
 use Distill\FormatGuesser;
 
-class FormatGuesserTest extends \PHPUnit_Framework_TestCase
+class FormatGuesserTest extends \PHPUnit\Framework\TestCase
 {
     /** @var FormatGuesser $formatGuesser */
     protected $formatGuesser;
 
     protected $filesPath;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->formatGuesser = new FormatGuesser([
             new Format\Simple\Bz2(),
@@ -109,7 +109,7 @@ class FormatGuesserTest extends \PHPUnit_Framework_TestCase
 
     public function testUnknownFileGuesser()
     {
-        $this->setExpectedException('Distill\\Exception\\IO\\Input\\FileUnknownFormatException');
+        $this->expectException('Distill\\Exception\\IO\\Input\\FileUnknownFormatException');
         $this->formatGuesser->guess($this->filesPath.'empty.txt');
     }
 

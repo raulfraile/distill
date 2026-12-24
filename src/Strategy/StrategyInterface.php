@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Strategy;
 
 use Distill\FileInterface;
@@ -30,7 +32,7 @@ interface StrategyInterface
      *
      * @return FileInterface[]
      */
-    public function getPreferredFilesOrdered(array $files, array $methods = []);
+    public function getPreferredFilesOrdered(array $files, array $methods = []): array;
 
     /**
      * Gets the strategy key name.
@@ -38,5 +40,5 @@ interface StrategyInterface
      *
      * @return string Method name
      */
-    public static function getName();
+    public static function getName(): string;
 }

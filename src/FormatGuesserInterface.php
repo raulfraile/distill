@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Exception\IO\Input\FileUnknownFormatException;
@@ -23,5 +25,5 @@ interface FormatGuesserInterface
      *
      * @return FormatChainInterface File format.
      */
-    public function guess($path);
+    public function guess(string $path): FormatChainInterface;
 }

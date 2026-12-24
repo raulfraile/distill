@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 interface FormatInterface
@@ -27,7 +29,7 @@ interface FormatInterface
      *
      * @return string Format name
      */
-    public static function getName();
+    public static function getName(): string;
 
     /**
      * Gets the current class FQN.
@@ -35,26 +37,26 @@ interface FormatInterface
      *
      * @return string Current class FQN.
      */
-    public static function getClass();
+    public static function getClass(): string;
 
     /**
      * Gets the compression ratio level for the format.
      *
      * @return integer Compression ratio level (0: low, 10: high)
      */
-    public function getCompressionRatioLevel();
+    public function getCompressionRatioLevel(): int;
 
     /**
      * Gets the list of extensions associated to the format.
      *
      * @return array List of extensions
      */
-    public function getExtensions();
+    public function getExtensions(): array;
 
     /**
      * Gets the list of samples that methods can used to test its support.
      *
      * @return array List of samples
      */
-    public static function getSamples();
+    public static function getSamples(): array;
 }

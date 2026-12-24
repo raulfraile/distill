@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 abstract class AbstractFormat implements FormatInterface
@@ -16,7 +18,7 @@ abstract class AbstractFormat implements FormatInterface
     /**
      * {@inheritdoc}
      */
-    public static function getName()
+    public static function getName(): string
     {
         $className = static::getClass();
         $className = str_replace('\\', '', $className);
@@ -29,7 +31,7 @@ abstract class AbstractFormat implements FormatInterface
     /**
      * {@inheritdoc}
      */
-    public static function getSamples()
+    public static function getSamples(): array
     {
         return [];
     }
@@ -40,7 +42,7 @@ abstract class AbstractFormat implements FormatInterface
      *
      * @return string Sample full path.
      */
-    public static function getSampleFullPath($sampleFilename)
+    public static function getSampleFullPath(string $sampleFilename): string
     {
         $parts = [__DIR__, '..', 'Resources', 'Samples', $sampleFilename];
 

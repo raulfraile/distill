@@ -14,7 +14,7 @@ class UncompressionSpeedTest extends TestCase
     /** @var UncompressionSpeed $strategy  */
     protected $strategy;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->strategy = new UncompressionSpeed();
 

@@ -9,17 +9,19 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 abstract class AbstractComposedFormat extends AbstractFormat implements ComposedFormatInterface
 {
     /** @var FormatInterface[] */
-    protected $formats;
+    protected array $formats;
 
     /**
      * {@inheritdoc}
      */
-    public function getComposedFormats()
+    public function getComposedFormats(): array
     {
         return $this->formats;
     }
@@ -27,7 +29,7 @@ abstract class AbstractComposedFormat extends AbstractFormat implements Composed
     /**
      * {@inheritdoc}
      */
-    public function getCompressionRatioLevel()
+    public function getCompressionRatioLevel(): int
     {
         $maxLevel = FormatInterface::RATIO_LEVEL_LOWEST;
 

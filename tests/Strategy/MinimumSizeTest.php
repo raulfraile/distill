@@ -12,7 +12,7 @@ class MinimumSizeTest extends TestCase
     /** @var MinimumSize $strategy  */
     protected $strategy;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->strategy = new MinimumSize();
 

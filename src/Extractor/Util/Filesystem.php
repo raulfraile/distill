@@ -1,325 +1,176 @@
 <?php
 
 /*
- * This file is part of Composer.
+ * This file is part of the Distill package.
  *
- * (c) Nils Adermann <naderman@naderman.de>
- *     Jordi Boggiano <j.boggiano@seld.be>
+ * (c) Raul Fraile <raulfraile@gmail.com>
  *
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Extractor\Util;
 
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-
 /**
- * Taken from Composer: https://github.com/composer/composer/blob/master/src/Composer/Util/Filesystem.php
+ * Basic filesystem operations. Symbolic links are never followed when removing or copying directories.
  */
 class Filesystem
 {
-    private $processExecutor;
-
-    public function __construct(ProcessExecutor $executor = null)
-    {
-        $this->processExecutor = $executor ?: new ProcessExecutor();
-    }
-
-    public function remove($file)
-    {
-        if (is_dir($file)) {
-            return $this->removeDirectory($file);
-        }
-
-        if (file_exists($file)) {
-            return $this->unlink($file);
-        }
-
-        return false;
-    }
-
     /**
-     * Recursively remove a directory
-     *
-     * Uses the process component if proc_open is enabled on the PHP
-     * installation.
-     *
-     * @param  string $directory
-     * @return bool
+     * Creates a directory, and its parents, if it does not exist.
+     * @param string $directory Directory.
      *
      * @throws \RuntimeException
      */
-    private function removeDirectory($directory)
+    public function mkdir(string $directory): void
     {
-        if ($this->isSymlinkedDirectory($directory)) {
-            return $this->unlinkSymlinkedDirectory($directory);
+        if (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
+            throw $this->createException(sprintf('Could not create the directory "%s"', $directory));
         }
-
-        if (!file_exists($directory) || !is_dir($directory)) {
-            return true;
-        }
-
-        if (preg_match('{^(?:[a-z]:)?[/\\\\]+$}i', $directory)) {
-            throw new \RuntimeException('Aborting an attempted deletion of '.$directory.', this was probably not intended, if it is a real use case please report it.');
-        }
-
-        if (!function_exists('proc_open')) {
-            return $this->removeDirectoryPhp($directory);
-        }
-
-        if (defined('PHP_WINDOWS_VERSION_BUILD')) {
-            $cmd = sprintf('rmdir /S /Q %s', ProcessExecutor::escape(realpath($directory)));
-        } else {
-            $cmd = sprintf('rm -rf %s', ProcessExecutor::escape($directory));
-        }
-
-        $result = $this->getProcess()->execute($cmd, $output) === 0;
-
-        // clear stat cache because external processes aren't tracked by the php stat cache
-        clearstatcache();
-
-        if ($result && !file_exists($directory)) {
-            return true;
-        }
-
-        return $this->removeDirectoryPhp($directory);
     }
 
     /**
-     * Recursively delete directory using PHP iterators.
+     * Copies a file, keeping its permissions and modification date.
+     * @param string $source Source file.
+     * @param string $target Target file.
      *
-     * Uses a CHILD_FIRST RecursiveIteratorIterator to sort files
-     * before directories, creating a single non-recursive loop
-     * to delete files/directories in the correct order.
-     *
-     * @param  string $directory
-     * @return bool
+     * @throws \RuntimeException
      */
-    private function removeDirectoryPhp($directory)
+    public function copy(string $source, string $target): void
     {
-        $it = new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS);
-        $ri = new RecursiveIteratorIterator($it, RecursiveIteratorIterator::CHILD_FIRST);
+        if (!@copy($source, $target)) {
+            throw $this->createException(sprintf('Could not copy "%s" to "%s"', $source, $target));
+        }
 
-        foreach ($ri as $file) {
-            if ($file->isDir()) {
-                $this->rmdir($file->getPathname());
+        $this->copyAttributes($source, $target);
+    }
+
+    /**
+     * Copies the contents of a directory into another one.
+     * @param string $source Source directory.
+     * @param string $target Target directory. It is created if it does not exist.
+     *
+     * @throws \RuntimeException
+     */
+    public function copyDirectory(string $source, string $target): void
+    {
+        $this->mkdir($target);
+
+        foreach (new \FilesystemIterator($source, \FilesystemIterator::SKIP_DOTS) as $file) {
+            $path = $file->getPathname();
+            $targetPath = $target.DIRECTORY_SEPARATOR.$file->getFilename();
+
+            if (is_link($path)) {
+                $this->symlink(readlink($path), $targetPath);
+            } elseif (is_dir($path)) {
+                $this->copyDirectory($path, $targetPath);
+                $this->copyAttributes($path, $targetPath);
             } else {
-                $this->unlink($file->getPathname());
-            }
-        }
-
-        return $this->rmdir($directory);
-    }
-
-    private function ensureDirectoryExists($directory)
-    {
-        if (!is_dir($directory)) {
-            if (file_exists($directory)) {
-                throw new \RuntimeException(
-                    $directory.' exists and is not a directory.'
-                );
-            }
-            if (!@mkdir($directory, 0777, true)) {
-                throw new \RuntimeException(
-                    $directory.' does not exist and could not be created.'
-                );
+                $this->copy($path, $targetPath);
             }
         }
     }
 
     /**
-     * Attempts to unlink a file and in case of failure retries after 350ms on windows
-     *
-     * @param  string $path
-     * @return bool
+     * Creates a symbolic link.
+     * @param string $origin   Path the link points to.
+     * @param string $location Location of the link.
      *
      * @throws \RuntimeException
      */
-    private function unlink($path)
+    public function symlink(string $origin, string $location): void
     {
-        if (!@$this->unlinkImplementation($path)) {
-            // retry after a bit on windows since it tends to be touchy with mass removals
-            if (!defined('PHP_WINDOWS_VERSION_BUILD') || (usleep(350000) && !@$this->unlinkImplementation($path))) {
-                $error = error_get_last();
-                $message = 'Could not delete '.$path.': '.@$error['message'];
-                if (defined('PHP_WINDOWS_VERSION_BUILD')) {
-                    $message .= "\nThis can be due to an antivirus or the Windows Search Indexer locking the file while they are analyzed";
-                }
-
-                throw new \RuntimeException($message);
-            }
+        if (!@symlink($origin, $location)) {
+            throw $this->createException(sprintf('Could not create the link "%s"', $location));
         }
-
-        return true;
     }
 
     /**
-     * Attempts to rmdir a file and in case of failure retries after 350ms on windows
-     *
-     * @param  string $path
-     * @return bool
+     * Removes a file, link or directory with its contents.
+     * @param string $path Path.
      *
      * @throws \RuntimeException
-     */
-    private function rmdir($path)
-    {
-        if (!@rmdir($path)) {
-            // retry after a bit on windows since it tends to be touchy with mass removals
-            if (!defined('PHP_WINDOWS_VERSION_BUILD') || (usleep(350000) && !@rmdir($path))) {
-                $error = error_get_last();
-                $message = 'Could not delete '.$path.': '.@$error['message'];
-                if (defined('PHP_WINDOWS_VERSION_BUILD')) {
-                    $message .= "\nThis can be due to an antivirus or the Windows Search Indexer locking the file while they are analyzed";
-                }
-
-                throw new \RuntimeException($message);
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Copy then delete is a non-atomic version of {@link rename}.
      *
-     * Some systems can't rename and also don't have proc_open,
-     * which requires this solution.
-     *
-     * @param string $source
-     * @param string $target
+     * @return bool FALSE if there was nothing to remove, TRUE otherwise.
      */
-    private function copyThenRemove($source, $target)
+    public function remove(string $path): bool
     {
-        if (!is_dir($source)) {
-            copy($source, $target);
-            $this->unlink($source);
-
-            return;
+        $path = rtrim($path, '/'.DIRECTORY_SEPARATOR);
+        if ('' === $path || 1 === preg_match('/^[a-z]:$/i', $path)) {
+            throw new \RuntimeException('Aborting an attempted deletion of the root directory');
         }
 
-        $it = new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS);
-        $ri = new RecursiveIteratorIterator($it, RecursiveIteratorIterator::SELF_FIRST);
-        $this->ensureDirectoryExists($target);
-
-        foreach ($ri as $file) {
-            $targetPath = $target.DIRECTORY_SEPARATOR.$ri->getSubPathName();
-            if ($file->isDir()) {
-                $this->ensureDirectoryExists($targetPath);
-            } else {
-                copy($file->getPathname(), $targetPath);
-            }
-        }
-
-        $this->removeDirectoryPhp($source);
-    }
-
-    public function rename($source, $target)
-    {
-        if (true === @rename($source, $target)) {
-            return;
-        }
-
-        if (!function_exists('proc_open')) {
-            return $this->copyThenRemove($source, $target);
-        }
-
-        if (defined('PHP_WINDOWS_VERSION_BUILD')) {
-            // Try to copy & delete - this is a workaround for random "Access denied" errors.
-            $command = sprintf('xcopy %s %s /E /I /Q', ProcessExecutor::escape($source), ProcessExecutor::escape($target));
-            $result = $this->processExecutor->execute($command, $output);
-
-            // clear stat cache because external processes aren't tracked by the php stat cache
-            clearstatcache();
-
-            if (0 === $result) {
-                $this->remove($source);
-
-                return;
-            }
+        if (is_dir($path) && !is_link($path)) {
+            $this->removeContents($path);
+            $removed = @rmdir($path);
+        } elseif (file_exists($path) || is_link($path)) {
+            // links to directories are removed with rmdir() on Windows
+            $removed = @unlink($path) || ('\\' === DIRECTORY_SEPARATOR && @rmdir($path));
         } else {
-            // We do not use PHP's "rename" function here since it does not support
-            // the case where $source, and $target are located on different partitions.
-            $command = sprintf('mv %s %s', ProcessExecutor::escape($source), ProcessExecutor::escape($target));
-            $result = $this->processExecutor->execute($command, $output);
-
-            // clear stat cache because external processes aren't tracked by the php stat cache
-            clearstatcache();
-
-            if (0 === $result) {
-                return;
-            }
-        }
-
-        return $this->copyThenRemove($source, $target);
-    }
-
-    private function getProcess()
-    {
-        return new ProcessExecutor();
-    }
-
-    /**
-     * delete symbolic link implementation (commonly known as "unlink()")
-     *
-     * symbolic links on windows which link to directories need rmdir instead of unlink
-     *
-     * @param string $path
-     *
-     * @return bool
-     */
-    private function unlinkImplementation($path)
-    {
-        if (defined('PHP_WINDOWS_VERSION_BUILD') && is_dir($path) && is_link($path)) {
-            return rmdir($path);
-        }
-
-        return unlink($path);
-    }
-
-    private function isSymlinkedDirectory($directory)
-    {
-        if (!is_dir($directory)) {
             return false;
         }
 
-        $resolved = $this->resolveSymlinkedDirectorySymlink($directory);
+        if (!$removed) {
+            throw $this->createException(sprintf('Could not delete "%s"', $path));
+        }
 
-        return is_link($resolved);
+        return true;
     }
 
     /**
-     * @param string $directory
+     * Removes the contents of a directory, but not the directory itself.
+     * @param string $directory Directory.
      *
-     * @return bool
+     * @throws \RuntimeException
      */
-    private function unlinkSymlinkedDirectory($directory)
+    public function removeContents(string $directory): void
     {
-        $resolved = $this->resolveSymlinkedDirectorySymlink($directory);
-
-        return $this->unlink($resolved);
+        // get the full list before removing anything
+        $files = iterator_to_array(new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS), false);
+        foreach ($files as $file) {
+            $this->remove($file->getPathname());
+        }
     }
 
     /**
-     * resolve pathname to symbolic link of a directory
+     * Moves a file or directory, even across different partitions.
+     * @param string $source Source path.
+     * @param string $target Target path.
      *
-     * @param string $pathname directory path to resolve
-     *
-     * @return string resolved path to symbolic link or original pathname (unresolved)
+     * @throws \RuntimeException
      */
-    private function resolveSymlinkedDirectorySymlink($pathname)
+    public function rename(string $source, string $target): void
     {
-        if (!is_dir($pathname)) {
-            return $pathname;
+        if (@rename($source, $target)) {
+            return;
         }
 
-        $resolved = rtrim($pathname, '/');
-
-        if (!strlen($resolved)) {
-            return $pathname;
+        // rename() does not support moving directories across partitions
+        if (is_dir($source) && !is_link($source)) {
+            $this->copyDirectory($source, $target);
+            $this->copyAttributes($source, $target);
+        } else {
+            $this->copy($source, $target);
         }
 
-        return $resolved;
+        $this->remove($source);
+    }
+
+    private function copyAttributes(string $source, string $target): void
+    {
+        clearstatcache(true, $source);
+        @touch($target, filemtime($source));
+        @chmod($target, fileperms($source) & 0777);
+        // touch() does not always clear the cached date
+        clearstatcache(true, $target);
+    }
+
+    private function createException(string $message): \RuntimeException
+    {
+        $error = error_get_last();
+
+        return new \RuntimeException(null === $error ? $message : $message.': '.$error['message']);
     }
 }

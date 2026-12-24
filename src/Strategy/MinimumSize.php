@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Strategy;
 
 use Distill\FileInterface;
@@ -26,7 +28,7 @@ class MinimumSize extends AbstractStrategy
     /**
      * {@inheritdoc}
      */
-    public static function getName()
+    public static function getName(): string
     {
         return 'minimum_size';
     }
@@ -34,7 +36,7 @@ class MinimumSize extends AbstractStrategy
     /**
      * {@inheritdoc}
      */
-    protected function getPriorityValueForFile(FileInterface $file, array $methods)
+    protected function getPriorityValueForFile(FileInterface $file, array $methods): float
     {
         $formatChain = $file->getFormatChain();
 

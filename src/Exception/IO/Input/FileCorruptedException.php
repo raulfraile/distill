@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception\IO\Input;
 
 use Distill\Exception\IO\Exception as IOException;
@@ -28,21 +30,21 @@ class FileCorruptedException extends IOException
      * Filename.
      * @var string
      */
-    protected $filename;
+    protected string $filename;
 
     /**
      * Severity of the corrupt file.
      * @var int
      */
-    protected $severity;
+    protected int $severity;
 
     /**
      * Constructor
      * @param string     $filename Filename
      * @param int        $code     Exception code
-     * @param \Exception $previous Previous exception
+     * @param \Throwable $previous Previous exception
      */
-    public function __construct($filename, $severity = self::SEVERITY_HIGH, $code = 0, \Exception $previous = null)
+    public function __construct(string $filename, int $severity = self::SEVERITY_HIGH, int $code = 0, ?\Throwable $previous = null)
     {
         $this->filename = $filename;
         $this->severity = $severity;
@@ -57,7 +59,7 @@ class FileCorruptedException extends IOException
      *
      * @return string Filename.
      */
-    public function getFilename()
+    public function getFilename(): string
     {
         return $this->filename;
     }
@@ -67,7 +69,7 @@ class FileCorruptedException extends IOException
      *
      * @return int
      */
-    public function getSeverity()
+    public function getSeverity(): int
     {
         return $this->severity;
     }

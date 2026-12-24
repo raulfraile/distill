@@ -4,11 +4,11 @@ namespace Distill\Tests\Method\Command;
 
 use Distill\Method;
 use Distill\Format;
-use Distill\Tests\Method\AbstractMethodTest;
+use Distill\Tests\Method\AbstractMethodTestCase;
 
-class X7ZipTest extends AbstractMethodTest
+class X7ZipTest extends AbstractMethodTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         $this->method = new Method\Command\X7Zip();
 
@@ -19,9 +19,11 @@ class X7ZipTest extends AbstractMethodTest
         parent::setUp();
     }
 
-    public function test7zFormatIn7zipMethod()
+    public function testTargetIsEscaped()
     {
-        $this->checkFormatUsingMethod(new Format\Simple\X7z(), $this->method);
-    }
+        $target = $this->getTemporaryPath().'/with spaces; $(touch injected)';
 
+        $this->assertTrue($this->extract('file_ok.7z', $target, new Format\Simple\X7z()));
+        $this->assertUncompressed($target, 'file_ok.7z');
+    }
 }

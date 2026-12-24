@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \IteratorAggregate
@@ -17,7 +19,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
      * Ordered list of the formats composing the format chain.
      * @var FormatInterface[] $formats
      */
-    protected $formats;
+    protected array $formats;
 
     /**
      * Constructor.
@@ -31,7 +33,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function getChainFormats()
+    public function getChainFormats(): array
     {
         return $this->formats;
     }
@@ -39,7 +41,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function count()
+    public function count(): int
     {
         return count($this->formats);
     }
@@ -47,15 +49,17 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function add(FormatInterface $format)
+    public function add(FormatInterface $format): static
     {
         $this->formats[] = $format;
+
+        return $this;
     }
 
     /**
      * {@inheritdoc}
      */
-    public function getCompressionRatioLevel()
+    public function getCompressionRatioLevel(): int
     {
         // highest ratio level from all formats
         $maxLevel = FormatInterface::RATIO_LEVEL_LOWEST;
@@ -70,7 +74,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetExists($offset)
+    public function offsetExists(mixed $offset): bool
     {
         return isset($this->formats[$offset]);
     }
@@ -78,7 +82,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetGet($offset)
+    public function offsetGet(mixed $offset): mixed
     {
         return $this->formats[$offset];
     }
@@ -86,7 +90,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetSet($offset, $value)
+    public function offsetSet(mixed $offset, mixed $value): void
     {
         $this->formats[$offset] = $value;
     }
@@ -94,7 +98,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetUnset($offset)
+    public function offsetUnset(mixed $offset): void
     {
         unset($this->formats[$offset]);
     }
@@ -102,7 +106,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function getIterator()
+    public function getIterator(): \ArrayIterator
     {
         return new \ArrayIterator($this->formats);
     }
@@ -110,7 +114,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function isEmpty()
+    public function isEmpty(): bool
     {
         return empty($this->formats);
     }
