@@ -46,6 +46,9 @@ Other changes that can affect them:
 * `AbstractMethod::isHhvm()` has been removed.
 * `AbstractMethod::getFilesystem()` returns `Distill\Extractor\Util\Filesystem`, instead of the Symfony class.
 * `Distill\Extractor\Util\ProcessExecutor` has been removed.
+* Files with an unknown or wrong extension are now extracted if their format can be detected from the contents. Before,
+  they failed with `FileUnknownFormatException` or `FileCorruptedException`. To accept only some formats, pass the
+  format to `extract()` or disable the others with `disableFormat()`.
 * The `Ace`, `Arc` and `Bin` formats have been removed. There was no way to extract them.
 * `Distill\ContainerProvider` has been replaced by `Distill\Container`, and Distill's `$container` property is an
   object of that class instead of a Pimple container.
