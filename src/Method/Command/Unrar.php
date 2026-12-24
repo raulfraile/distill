@@ -33,7 +33,7 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = 'unrar x '.escapeshellarg($file).' '.escapeshellarg($target);
+        $command = 'unrar x -y '.escapeshellarg($file).' '.escapeshellarg($target);
 
         $exitCode = $this->executeCommand($command);
 
