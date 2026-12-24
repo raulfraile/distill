@@ -13,7 +13,6 @@
 namespace Distill\Extractor\Util;
 
 use Symfony\Component\Process\Process;
-use Symfony\Component\Process\ProcessUtils;
 
 /**
  * Taken from Composer: https://github.com/composer/composer/blob/master/src/Composer/Util/ProcessExecutor.php
@@ -44,7 +43,7 @@ class ProcessExecutor
 
         $this->captureOutput = count(func_get_args()) > 1;
         $this->errorOutput = null;
-        $process = new Process($command, $cwd, null, null, static::getTimeout());
+        $process = Process::fromShellCommandline($command, $cwd, null, null, static::getTimeout());
 
         $callback = is_callable($output) ? $output : array($this, 'outputHandler');
         $process->run($callback);
@@ -104,6 +103,6 @@ class ProcessExecutor
 
     public static function escape($argument)
     {
-        return ProcessUtils::escapeArgument($argument);
+        return escapeshellarg($argument);
     }
 }

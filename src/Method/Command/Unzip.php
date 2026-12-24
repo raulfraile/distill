@@ -66,13 +66,13 @@ class Unzip extends AbstractCommandMethod
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(Format\FormatInterface $format = null)
+    public function isFormatSupported(?Format\FormatInterface $format = null)
     {
         return $format instanceof Format\Simple\Zip;
     }

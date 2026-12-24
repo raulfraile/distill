@@ -25,7 +25,7 @@ abstract class AbstractStrategy implements StrategyInterface
     public function getPreferredFilesOrdered(array $files, array $methods = [])
     {
         usort($files, function (FileInterface $file1, FileInterface $file2) use ($methods) {
-            return static::order($file1, $file2, $methods);
+            return $this->order($file1, $file2, $methods);
         });
 
         return $files;

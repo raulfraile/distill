@@ -35,7 +35,7 @@ class FormatNotSupportedInMethodException extends Exception
      * @param int             $code     Exception code
      * @param \Exception      $previous Previous exception
      */
-    public function __construct(MethodInterface $method, FormatInterface $format, $code = 0, \Exception $previous = null)
+    public function __construct(MethodInterface $method, FormatInterface $format, $code = 0, ?\Exception $previous = null)
     {
         $this->method = $method;
         $this->format = $format;

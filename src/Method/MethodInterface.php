@@ -66,7 +66,7 @@ interface MethodInterface
      *
      * @return integer Uncompression speed level (0: low, 10: high)
      */
-    public static function getUncompressionSpeedLevel(FormatInterface $format = null);
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null);
 
     /**
      * Gets the stability level of the method.

@@ -129,7 +129,7 @@ class Distill
      *
      * @return bool
      */
-    public function extract($source, $target, FormatInterface $format = null)
+    public function extract($source, $target, ?FormatInterface $format = null)
     {
         $this->initializeIfNotInitialized();
 
@@ -183,7 +183,7 @@ class Distill
      *
      * @return bool
      */
-    public function extractWithoutRootDirectory($file, $path, FormatInterface $format = null)
+    public function extractWithoutRootDirectory($file, $path, ?FormatInterface $format = null)
     {
         $this->initializeIfNotInitialized();
 

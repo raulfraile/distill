@@ -37,6 +37,6 @@ class Msi extends AbstractFormat
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 }

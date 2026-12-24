@@ -69,13 +69,13 @@ class Zlib extends AbstractMethod
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(Format\FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null)
     {
         return MethodInterface::SPEED_LEVEL_LOW;
     }
@@ -106,7 +106,7 @@ class Zlib extends AbstractMethod
         }
 
         fseek($fileHandler, 3);
-        $flags = bin2hex(fread($fileHandler, 1));
+        $flags = ord(fread($fileHandler, 1));
 
         $mask = 0x08;
         $name = '';

@@ -49,6 +49,6 @@ class TarGz extends AbstractComposedFormat
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 }

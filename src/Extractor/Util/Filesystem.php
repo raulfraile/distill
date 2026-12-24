@@ -22,7 +22,7 @@ class Filesystem
 {
     private $processExecutor;
 
-    public function __construct(ProcessExecutor $executor = null)
+    public function __construct(?ProcessExecutor $executor = null)
     {
         $this->processExecutor = $executor ?: new ProcessExecutor();
     }

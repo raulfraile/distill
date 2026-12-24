@@ -27,6 +27,6 @@ class Deb extends Ar
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 }

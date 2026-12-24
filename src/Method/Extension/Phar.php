@@ -47,8 +47,7 @@ class Phar extends AbstractMethod
     public function isSupported()
     {
         if (null === $this->supported) {
-            $this->supported = extension_loaded('Phar') &&
-                (false === $this->isHhvm() || ($this->isHhvm() && in_array((string) ini_get('phar.readonly'), ['0', 'Off'])));
+            $this->supported = extension_loaded('Phar');
         }
 
         return $this->supported;
@@ -59,13 +58,13 @@ class Phar extends AbstractMethod
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(Format\FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null)
     {
         return MethodInterface::SPEED_LEVEL_MIDDLE;
     }

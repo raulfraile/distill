@@ -37,7 +37,7 @@ class InvalidArgumentException extends \InvalidArgumentException implements Exce
      * @param int        $code     Exception code
      * @param \Exception $previous Previous exception
      */
-    public function __construct($argument, $error, $code = 0, \Exception $previous = null)
+    public function __construct($argument, $error, $code = 0, ?\Exception $previous = null)
     {
         $message = sprintf('Invalid argument "%s": %s', $argument, $error);
 

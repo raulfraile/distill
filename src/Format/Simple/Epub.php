@@ -26,6 +26,6 @@ class Epub extends Zip
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 }

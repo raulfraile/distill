@@ -55,7 +55,16 @@ class HuffmanTree
         // step 1
         $maxBitLength = max($lengths);
         $minBitLength = $maxBitLength;
-        $blCount = array_combine(range(1, $maxBitLength), array_fill(0, $maxBitLength, 0));
+
+        if (0 === $maxBitLength) {
+            // no codes at all, e.g. the distances of a block with only literals
+            return (new HuffmanTree())
+                ->setValues([])
+                ->setMinLength(0)
+                ->setMaxLength(0);
+        }
+
+        $blCount = array_fill(1, $maxBitLength, 0);
         foreach ($lengths as $value) {
             if (false === array_key_exists($value, $blCount)) {
                 $blCount[$value] = 0;

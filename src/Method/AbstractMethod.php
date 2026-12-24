@@ -75,16 +75,6 @@ abstract class AbstractMethod implements MethodInterface
     }
 
     /**
-     * Checks whether the code is running on HHVM.
-     *
-     * @return bool Returns TRUE when running on HHVM, FALSE otherwise
-     */
-    protected function isHhvm()
-    {
-        return defined('HHVM_VERSION');
-    }
-
-    /**
      * Guesses OS type.
      *
      * @return int
@@ -111,7 +101,7 @@ abstract class AbstractMethod implements MethodInterface
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null)
     {
         return MethodInterface::SPEED_LEVEL_MIDDLE;
     }

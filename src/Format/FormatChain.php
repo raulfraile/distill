@@ -39,7 +39,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function count()
+    public function count(): int
     {
         return count($this->formats);
     }
@@ -70,7 +70,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetExists($offset)
+    public function offsetExists(mixed $offset): bool
     {
         return isset($this->formats[$offset]);
     }
@@ -78,7 +78,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetGet($offset)
+    public function offsetGet(mixed $offset): mixed
     {
         return $this->formats[$offset];
     }
@@ -86,7 +86,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetSet($offset, $value)
+    public function offsetSet(mixed $offset, mixed $value): void
     {
         $this->formats[$offset] = $value;
     }
@@ -94,7 +94,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function offsetUnset($offset)
+    public function offsetUnset(mixed $offset): void
     {
         unset($this->formats[$offset]);
     }
@@ -102,7 +102,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function getIterator()
+    public function getIterator(): \ArrayIterator
     {
         return new \ArrayIterator($this->formats);
     }

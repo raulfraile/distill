@@ -62,7 +62,7 @@ abstract class AbstractCommandMethod extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null)
     {
         return MethodInterface::SPEED_LEVEL_HIGH;
     }

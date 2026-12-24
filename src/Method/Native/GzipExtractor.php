@@ -81,13 +81,13 @@ class GzipExtractor extends AbstractMethod
      */
     public static function getClass()
     {
-        return get_class();
+        return self::class;
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null)
     {
         return MethodInterface::SPEED_LEVEL_LOWEST;
     }

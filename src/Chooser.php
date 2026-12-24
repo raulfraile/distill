@@ -65,8 +65,8 @@ class Chooser
      */
     public function __construct(
         SupportCheckerInterface $supportChecker,
-        StrategyInterface $strategy = null,
-        FormatGuesserInterface $formatGuesser = null,
+        ?StrategyInterface $strategy = null,
+        ?FormatGuesserInterface $formatGuesser = null,
         array $methods = [])
     {
         $this->strategy = $strategy;
@@ -137,7 +137,7 @@ class Chooser
      * @throws FormatGuesserRequiredException
      * @return Chooser
      */
-    public function addFile($filename, FormatChainInterface $formatChain = null)
+    public function addFile($filename, ?FormatChainInterface $formatChain = null)
     {
         if (null === $formatChain) {
             if (null === $this->formatGuesser) {

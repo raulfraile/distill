@@ -27,7 +27,7 @@ class TargetDirectoryNotWritableException extends IOException
      * @param int        $code     Exception code.
      * @param \Exception $previous Previous exception.
      */
-    public function __construct($target, $code = 0, \Exception $previous = null)
+    public function __construct($target, $code = 0, ?\Exception $previous = null)
     {
         $this->target = $target;
 

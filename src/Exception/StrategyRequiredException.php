@@ -24,7 +24,7 @@ class StrategyRequiredException extends \Exception implements ExceptionInterface
      * @param int        $code     Exception code
      * @param \Exception $previous Previous exception
      */
-    public function __construct($code = 0, \Exception $previous = null)
+    public function __construct($code = 0, ?\Exception $previous = null)
     {
         parent::__construct('Strategy required', $code, $previous);
     }
