@@ -95,6 +95,7 @@ class Distill
      * @throws Exception\IO\Input\FileNotReadableException
      * @throws Exception\IO\Input\FileUnknownFormatException
      * @throws Exception\IO\Input\LimitExceededException
+     * @throws Exception\IO\Input\PasswordException
      * @throws Exception\IO\Output\TargetDirectoryNotWritableException
      * @throws Exception\Method\OperationNotSupportedException There is no available method for the options.
      *
@@ -122,7 +123,8 @@ class Distill
     /**
      * Lists the contents of a compressed file, without extracting it.
      *
-     * Files such as tar.xz have to be uncompressed to a temporary directory. The options can limit their size.
+     * Files such as tar.xz have to be uncompressed to a temporary directory. The options can limit
+     * their size.
      * @param string               $source  Compressed file.
      * @param FormatInterface|null $format  Format, NULL to guess it.
      * @param ExtractOptions|null  $options Options.
@@ -134,6 +136,7 @@ class Distill
      * @throws Exception\IO\Input\FileNotReadableException
      * @throws Exception\IO\Input\FileUnknownFormatException
      * @throws Exception\IO\Input\LimitExceededException
+     * @throws Exception\IO\Input\PasswordException
      * @throws Exception\Method\OperationNotSupportedException There is no available method to list the format.
      *
      * @return Entry[]

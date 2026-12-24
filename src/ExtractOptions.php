@@ -25,16 +25,38 @@ final class ExtractOptions
      * @param int|null       $maxSize  Maximum size of all the extracted files, in bytes.
      * @param int|null       $maxFiles Maximum number of extracted files, including directories and links.
      * @param int|float|null $maxRatio Maximum size of the extracted files, compared to the size of the compressed file.
+     * @param string[]       $include  Extract only the files that match any of these patterns.
+     * @param string[]       $exclude  Do not extract the files that match any of these patterns.
+     * @param string|null    $password Password, for encrypted files.
+     *
+     * In the patterns, "*" and "?" match any characters except "/", and "**" matches any directories. If a pattern
+     * matches a directory, it applies to everything inside.
      */
     public function __construct(
         public readonly ?int $maxSize = null,
         public readonly ?int $maxFiles = null,
-        public readonly int|float|null $maxRatio = null
+        public readonly int|float|null $maxRatio = null,
+        public readonly array $include = [],
+        public readonly array $exclude = [],
+        #[\SensitiveParameter]
+        public readonly ?string $password = null
     ) {
         foreach (['maxSize' => $maxSize, 'maxFiles' => $maxFiles, 'maxRatio' => $maxRatio] as $name => $value) {
             if (null !== $value && !($value > 0)) {
                 throw new InvalidArgumentException($name, 'It must be greater than zero');
             }
+        }
+
+        foreach (['include' => $include, 'exclude' => $exclude] as $name => $patterns) {
+            foreach ($patterns as $pattern) {
+                if (!is_string($pattern) || '' === trim($pattern, '/')) {
+                    throw new InvalidArgumentException($name, 'The patterns must be non-empty strings');
+                }
+            }
+        }
+
+        if (null !== $password && ('' === $password || strpbrk($password, "\r\n\0"))) {
+            throw new InvalidArgumentException('password', 'It must not be empty or have line breaks');
         }
     }
 
@@ -45,7 +67,7 @@ final class ExtractOptions
      */
     public function isEmpty(): bool
     {
-        return null === $this->maxSize && null === $this->maxFiles && null === $this->maxRatio;
+        return !$this->hasLimits() && !$this->hasFilters() && null === $this->password;
     }
 
     /**
@@ -63,5 +85,74 @@ final class ExtractOptions
         $size = $this->maxRatio * $compressedSize;
 
         return min($this->maxSize ?? PHP_INT_MAX, $size >= PHP_INT_MAX ? PHP_INT_MAX : (int) $size);
+    }
+
+    /**
+     * Checks whether there is any limit.
+     *
+     * @return bool
+     */
+    public function hasLimits(): bool
+    {
+        return null !== $this->maxSize || null !== $this->maxFiles || null !== $this->maxRatio;
+    }
+
+    /**
+     * Checks whether only some files must be extracted.
+     *
+     * @return bool
+     */
+    public function hasFilters(): bool
+    {
+        return [] !== $this->include || [] !== $this->exclude;
+    }
+
+    /**
+     * Gets the same options, without the filters.
+     *
+     * @return self
+     */
+    public function withoutFilters(): self
+    {
+        return new self($this->maxSize, $this->maxFiles, $this->maxRatio, password: $this->password);
+    }
+
+    /**
+     * Checks whether a file must be extracted.
+     * @param string $name Path inside the compressed file.
+     *
+     * @return bool
+     */
+    public function matches(string $name): bool
+    {
+        $name = trim(preg_replace('#^(\./)+#', '', $name), '/');
+
+        return ([] === $this->include || $this->matchesAny($this->include, $name))
+            && !$this->matchesAny($this->exclude, $name);
+    }
+
+    /**
+     * Checks whether a file matches any of the patterns.
+     * @param string[] $patterns
+     * @param string   $name
+     *
+     * @return bool
+     */
+    private function matchesAny(array $patterns, string $name): bool
+    {
+        foreach ($patterns as $pattern) {
+            $expression = strtr(preg_quote(trim(preg_replace('#^(\./)+#', '', $pattern), '/'), '#'), [
+                '\*\*/' => '(?:.*/)?',
+                '\*\*' => '.*',
+                '\*' => '[^/]*',
+                '\?' => '[^/]',
+            ]);
+
+            if (1 === preg_match('#^'.$expression.'(?:/|$)#sD', $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

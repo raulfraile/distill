@@ -13,8 +13,14 @@ declare(strict_types=1);
 
 namespace Distill\Method\Command;
 
+use Distill\Entry;
+use Distill\Exception\Method\OperationNotSupportedException;
 use Distill\ExtractOptions;
 use Distill\Format\FormatInterface;
+use Distill\Format\Simple\Arj;
+use Distill\Format\Simple\Rar;
+use Distill\Format\Simple\X7z;
+use Distill\Format\Simple\Zip;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
 use Distill\Method\OptionsMethodInterface;
@@ -23,6 +29,12 @@ use Distill\Method\OptionsTrait;
 abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMethodInterface
 {
     use OptionsTrait;
+
+    /**
+     * Input for the commands executed with options. Passwords go here, as other users can see the parameters.
+     * @var string|null
+     */
+    protected ?string $input = null;
 
     /**
      * Checks whether the command exists in the system.
@@ -93,12 +105,17 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
         // with exec the process is the command itself, instead of a shell that could not stop it
         $process = proc_open(
             $limit.'exec '.$command,
-            [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]],
+            [null === $this->input ? ['file', '/dev/null', 'r'] : ['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]],
             $pipes,
             $directory
         );
         if (false === $process) {
             throw new \RuntimeException('Failed to execute the command');
+        }
+
+        if (null !== $this->input) {
+            @fwrite($pipes[0], $this->input);
+            fclose($pipes[0]);
         }
 
         stream_set_blocking($pipes[1], false);
@@ -171,20 +188,102 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
 
     /**
      * Executes a command and gets its whole output, exactly as it is.
-     * @param string $command Command
-     * @param string $output  Output
+     * @param string      $command Command
+     * @param string      $output  Output
+     * @param string|null $input   Input
+     * @param string      $errors  Error output
      *
      * @return int Exit code.
      */
-    protected function captureCommand(string $command, & $output): int
-    {
-        $pipe = popen($command.' 2> /dev/null < /dev/null', 'r');
-        if (false === $pipe) {
+    protected function captureCommand(
+        string $command,
+        & $output,
+        #[\SensitiveParameter] ?string $input = null,
+        & $errors = null
+    ): int {
+        $errorsFile = tmpfile();
+        $process = proc_open($command, [
+            null === $input ? ['file', '/dev/null', 'r'] : ['pipe', 'r'],
+            ['pipe', 'w'],
+            $errorsFile,
+        ], $pipes);
+        if (false === $process) {
             throw new \RuntimeException('Failed to execute the command');
         }
-        $output = (string) stream_get_contents($pipe);
 
-        return pclose($pipe);
+        if (null !== $input) {
+            @fwrite($pipes[0], $input);
+            fclose($pipes[0]);
+        }
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $code = proc_close($process);
+
+        rewind($errorsFile);
+        $errors = (string) stream_get_contents($errorsFile);
+
+        return $code;
+    }
+
+    /**
+     * Checks whether the output of a failed command says that the password is wrong.
+     * @param string $output Output
+     *
+     * @return bool
+     */
+    protected function isPasswordError(string $output): bool
+    {
+        return 1 === preg_match('/(wrong|incorrect) password|password is incorrect/i', $output);
+    }
+
+    /**
+     * Formats a name for a file with a list of names.
+     * @param string $name Name.
+     *
+     * @return string|null Text for the list, NULL if the command would select other files, or none.
+     */
+    protected function formatName(string $name): ?string
+    {
+        return 1 === preg_match('/[*?"\r]|^[\s@]|^\/\/|\s$/', $name) ? null : $name;
+    }
+
+    /**
+     * Writes the names of the selected files, one on each line, for the commands that read them from a file.
+     * @param Entry[]         $entries Contents of the file.
+     * @param string          $target  Directory where the files will be extracted.
+     * @param FormatInterface $format  Format.
+     *
+     * @throws OperationNotSupportedException If a file cannot be selected without selecting others.
+     *
+     * @return resource|null Temporary file, NULL if no files are selected.
+     */
+    protected function createNamesFile(array $entries, string $target, FormatInterface $format)
+    {
+        $names = '';
+        foreach ($entries as $entry) {
+            if (!$this->options->matches($entry->name)) {
+                continue;
+            }
+
+            if (Entry::TYPE_DIRECTORY !== $entry->type) {
+                $names .= ($this->formatName($entry->name) ?? throw new OperationNotSupportedException(
+                    $format,
+                    sprintf('select the file "%s" of', $entry->name)
+                ))."\n";
+            } elseif (!in_array('..', preg_split('#[/\\\\]#', $entry->name), true)) {
+                // the commands would extract everything inside, even what is excluded
+                $this->getFilesystem()->mkdir($target.DIRECTORY_SEPARATOR.$entry->name);
+            }
+        }
+
+        if ('' === $names) {
+            return null;
+        }
+
+        $namesFile = tmpfile();
+        fwrite($namesFile, $names);
+
+        return $namesFile;
     }
 
     /**
@@ -192,7 +291,14 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      */
     public function supportsOptions(FormatInterface $format, ExtractOptions $options): bool
     {
-        return function_exists('proc_open');
+        if ($format instanceof Zip || $format instanceof X7z || $format instanceof Rar || $format instanceof Arj) {
+            // other formats do not have passwords
+            if (null !== $options->password) {
+                return false;
+            }
+        }
+
+        return function_exists('proc_open') && !$options->hasFilters();
     }
 
     /**

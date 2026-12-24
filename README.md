@@ -10,6 +10,8 @@ Distill extracts files from compressed archives.
 Features:
 
 * Extract files from more than 40 [formats](#formats): `zip`, `rar`, `7z`, `tar`, `tar.gz`, `tar.xz`, `tar.zst`, `iso`...
+* Extract only [some files](#extract-some-files), [encrypted files](#passwords), and [list](#list-the-contents) the contents.
+* Set [limits](#limits) to extract untrusted files.
 * Different decompression methods under the hood: PHP extensions, command line binaries, third-party libraries and even fallback methods in plain PHP.
 * Strategy to choose the right file in case there are more than one available format. Strategies can be
 based on minimizing bandwidth or optimizing decompression speed.
@@ -71,6 +73,40 @@ try {
 * `OperationNotSupportedException` is thrown if there is no available method that supports limits. This is always the
   case for `shar` and `phar` files.
 
+## Extract some files
+
+`include` and `exclude` accept names and patterns. `exclude` has priority over `include`:
+
+```php
+$distill->extract('path/to/file.zip', 'path/to/target', options: new ExtractOptions(
+    include: ['docs', 'config/*.json'],
+    exclude: ['**/*.md']
+));
+```
+
+* `*` and `?` match any characters except `/`. `**` matches directories at any level.
+* A pattern that matches a directory applies to everything inside.
+* The limits only take into account the selected files.
+* There must be a method that can list the format, so it is not possible with `ar`, `phar` and `shar` files.
+
+## Passwords
+
+`zip`, `7z` and `rar` files may be encrypted:
+
+```php
+use Distill\Exception\IO\Input\PasswordException;
+
+try {
+    $distill->extract('path/to/file.zip', 'path/to/target', options: new ExtractOptions(password: $password));
+} catch (PasswordException $e) {
+    $e->isMissing(); // true if there was no password, false if it was wrong
+}
+```
+
+The password is never part of the commands that are executed, as other users of the system could see it. It is ignored
+if the file is not encrypted. The `zip` extension or the `7z` command are needed for `zip` files, as `unzip` cannot
+receive passwords safely.
+
 ## List the contents
 
 ```php
@@ -84,7 +120,7 @@ Each `Entry` has `name`, `type` (`file`, `directory` or `link`), `size`, `compre
 declares, so they may be false: use the limits to protect your application.
 
 Files such as `tar.xz` are uncompressed to a temporary directory to list them. `listEntries()` accepts the same options
-to limit its size. `ar`, `phar` and `shar` files cannot be listed.
+to limit its size, filter the entries or set the password. `ar`, `phar` and `shar` files cannot be listed.
 
 ## Formats
 

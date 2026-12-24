@@ -15,6 +15,7 @@ namespace Distill\Method\Extension;
 
 use Distill\Entry;
 use Distill\Exception;
+use Distill\ExtractOptions;
 use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\ListMethodInterface;
@@ -43,14 +44,33 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
             return false;
         }
 
-        if (null !== $this->guard) {
-            $this->checkLimits($archive);
+        $names = [];
+        $isEncrypted = false;
+        for ($i = 0; $i < $archive->numFiles; $i++) {
+            $stat = $archive->statIndex($i);
+            if (false !== $stat && (null === $this->options || $this->options->matches($stat['name']))) {
+                $names[$i] = $stat['name'];
+                $isEncrypted = $isEncrypted || 0 !== $stat['encryption_method'];
+            }
         }
 
-        $archive->extractTo($target);
+        if (null !== $this->options?->password) {
+            $archive->setPassword($this->options->password);
+        }
+
+        if (null !== $this->guard || $isEncrypted) {
+            $this->checkContents($archive, $file, array_keys($names));
+        }
+
+        $this->getFilesystem()->mkdir($target);
+        if (null === $this->options || !$this->options->hasFilters()) {
+            $success = $archive->extractTo($target);
+        } else {
+            $success = [] === $names || $archive->extractTo($target, array_values($names));
+        }
         $archive->close();
 
-        return true;
+        return $success;
     }
 
     /**
@@ -92,8 +112,11 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
     /**
      * {@inheritdoc}
      */
-    public function listEntries(string $file, Format\FormatInterface $format): array
-    {
+    public function listEntries(
+        string $file,
+        Format\FormatInterface $format,
+        #[\SensitiveParameter] ?string $password = null
+    ): array {
         $archive = $this->open($file) ?? throw new Exception\IO\Input\FileCorruptedException($file);
 
         $entries = [];
@@ -115,7 +138,7 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
                 $stat['size'],
                 $stat['comp_size'],
                 (new \DateTimeImmutable())->setTimestamp($stat['mtime']),
-                0 !== ($stat['encryption_method'] ?? 0)
+                0 !== $stat['encryption_method']
             );
         }
         $archive->close();
@@ -151,22 +174,48 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
     }
 
     /**
-     * Uncompresses the files without writing them, as the declared sizes may be false.
-     * @param \ZipArchive $archive
+     * {@inheritdoc}
      */
-    protected function checkLimits(\ZipArchive $archive): void
+    public function supportsOptions(Format\FormatInterface $format, ExtractOptions $options): bool
     {
-        for ($i = 0; $i < $archive->numFiles; $i++) {
-            $this->guard->addFile();
+        return true;
+    }
 
-            if (false === $stream = $archive->getStreamIndex($i)) {
-                continue;
+    /**
+     * Uncompresses the files without writing them, as the declared sizes and the password may be wrong.
+     * @param \ZipArchive $archive
+     * @param string      $file    Compressed file, for the exceptions.
+     * @param int[]       $indexes Files to check.
+     *
+     * @throws Exception\IO\Input\LimitExceededException
+     * @throws Exception\IO\Input\PasswordException
+     */
+    protected function checkContents(\ZipArchive $archive, string $file, array $indexes): void
+    {
+        foreach ($indexes as $index) {
+            $this->guard?->addFile();
+
+            $stat = $archive->statIndex($index);
+            $isEncrypted = 0 !== $stat['encryption_method'];
+            $size = 0;
+            $hash = hash_init('crc32b');
+
+            $stream = $archive->getStreamIndex($index);
+            while (false !== $stream && !feof($stream) && false !== $data = @fread($stream, 65536)) {
+                $this->guard?->addBytes(strlen($data));
+                $size += strlen($data);
+                hash_update($hash, $data);
+            }
+            if (false !== $stream) {
+                fclose($stream);
             }
 
-            while (!feof($stream) && false !== $data = fread($stream, 65536)) {
-                $this->guard->addBytes(strlen($data));
+            // a few wrong passwords are only detected by the contents. The checksum is zero in some encrypted files
+            $isValid = false !== $stream && $size === $stat['size']
+                && (0 === $stat['crc'] || hexdec(hash_final($hash)) === ($stat['crc'] & 0xffffffff));
+            if ($isEncrypted && !$isValid) {
+                throw new Exception\IO\Input\PasswordException($file, null === $this->options?->password);
             }
-            fclose($stream);
         }
     }
 }

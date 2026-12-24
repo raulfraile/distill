@@ -48,6 +48,8 @@ Other changes that can affect them:
 * `Distill\Extractor\Util\ProcessExecutor` has been removed.
 * `extract()` and `extractWithoutRootDirectory()` have a new optional parameter, `$options`. Classes that extend `Distill`
   and override them must add it.
+* Encrypted files throw `PasswordException`, instead of `FileCorruptedException`. With the `zip` extension, `extract()`
+  returned `true` without extracting anything. It returns `false` now if any other file cannot be written.
 * Files with an unknown or wrong extension are now extracted if their format can be detected from the contents. Before,
   they failed with `FileUnknownFormatException` or `FileCorruptedException`. To accept only some formats, pass the
   format to `extract()` or disable the others with `disableFormat()`.

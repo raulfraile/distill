@@ -35,9 +35,13 @@ class Unzip extends AbstractCommandMethod
     {
         $this->checkSupport($format);
 
-        $command = 'unzip '.escapeshellarg($file).' -d '.escapeshellarg($target);
+        // with an empty password it does not ask for it
+        $command = 'unzip -P \'\' '.escapeshellarg($file).' -d '.escapeshellarg($target);
 
-        $exitCode = $this->executeCommand($command, $a);
+        $exitCode = $this->executeCommand($command, $output);
+        if (0 !== $exitCode && $this->isPasswordError(implode("\n", $output ?? []))) {
+            throw new Exception\IO\Input\PasswordException($file, true);
+        }
 
         switch ($exitCode) {
             case self::EXIT_CODE_WARNING_ZIPFILE:

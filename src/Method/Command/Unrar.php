@@ -15,6 +15,8 @@ namespace Distill\Method\Command;
 
 use Distill\Entry;
 use Distill\Exception\IO\Input\FileCorruptedException;
+use Distill\Exception\IO\Input\PasswordException;
+use Distill\ExtractOptions;
 use Distill\Format;
 use Distill\Method\ListMethodInterface;
 
@@ -33,9 +35,28 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = 'unrar x '.escapeshellarg($file).' '.escapeshellarg($target);
+        // it asks for the password with "-p", and never does it with "-p-"
+        $command = 'unrar x -y '.(null === $this->options?->password ? '-p-' : '-p').' '.escapeshellarg($file);
 
-        $exitCode = $this->executeCommand($command);
+        if ($this->options?->hasFilters()) {
+            $entries = $this->listEntries($file, $format, $this->options->password);
+            $namesFile = $this->createNamesFile($entries, $target, $format);
+            if (null === $namesFile) {
+                return true;
+            }
+            $command .= ' -scfl @'.escapeshellarg(stream_get_meta_data($namesFile)['uri']);
+        }
+
+        $this->input = null === $this->options?->password ? null : $this->options->password."\n";
+        try {
+            $exitCode = $this->executeCommand($command.' '.escapeshellarg($target.DIRECTORY_SEPARATOR), $output);
+        } finally {
+            $this->input = null;
+        }
+
+        if (0 !== $exitCode && $this->isPasswordError(implode("\n", $output ?? []))) {
+            throw new PasswordException($file, null === $this->options?->password);
+        }
 
         if (10 === $exitCode) {
             throw new FileCorruptedException($file);
@@ -75,12 +96,26 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
     /**
      * {@inheritdoc}
      */
-    public function listEntries(string $file, Format\FormatInterface $format): array
-    {
+    public function listEntries(
+        string $file,
+        Format\FormatInterface $format,
+        #[\SensitiveParameter] ?string $password = null
+    ): array {
         // dates are printed in the local time
-        if (0 !== $this->captureCommand('TZ=UTC unrar lt -p- -scfr '.escapeshellarg($file), $output)) {
-            throw new FileCorruptedException($file);
+        $exitCode = $this->captureCommand(
+            'TZ=UTC unrar lt -scfr '.(null === $password ? '-p-' : '-p').' '.escapeshellarg($file),
+            $output,
+            null === $password ? null : $password."\n",
+            $errors
+        );
+        if (0 !== $exitCode) {
+            throw $this->isPasswordError($output.$errors)
+                ? new PasswordException($file, null === $password)
+                : new FileCorruptedException($file);
         }
+
+        // the question is in the same line as the first name
+        $output = preg_replace('/^Enter password[^\n]*?: (?= {8}Name: )/m', '', $output);
 
         $entries = [];
         foreach (array_slice(preg_split('/^ {8}Name: /m', $output), 1) as $block) {
@@ -103,5 +138,13 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
         }
 
         return $entries;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function supportsOptions(Format\FormatInterface $format, ExtractOptions $options): bool
+    {
+        return function_exists('proc_open');
     }
 }
