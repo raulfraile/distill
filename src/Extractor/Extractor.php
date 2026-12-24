@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Extractor;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
@@ -24,17 +26,17 @@ class Extractor implements ExtractorInterface
     /**
      * @var MethodInterface[]
      */
-    protected $methods;
+    protected array $methods;
 
     /**
      * @var SupportCheckerInterface $supportChecker
      */
-    protected $supportChecker;
+    protected SupportCheckerInterface $supportChecker;
 
     /**
      * @var Filesystem $filesystem
      */
-    protected $filesystem;
+    protected Filesystem $filesystem;
 
     /**
      * Constructor.
@@ -56,7 +58,7 @@ class Extractor implements ExtractorInterface
      *
      * @return bool
      */
-    protected function extractFormat($source, $target, FormatInterface $format)
+    protected function extractFormat(string $source, string $target, FormatInterface $format): bool
     {
         $success = false;
         for ($i = 0, $methodsCount = count($this->methods); $i<$methodsCount && false === $success; $i++) {
@@ -73,7 +75,7 @@ class Extractor implements ExtractorInterface
     /**
      * {@inheritdoc}
      */
-    public function extract($source, $target, FormatChainInterface $chainFormat)
+    public function extract(string $source, string $target, FormatChainInterface $chainFormat): bool
     {
         $chainFormats = $chainFormat->getChainFormats();
         foreach ($chainFormats as $format) {

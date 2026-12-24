@@ -10,6 +10,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Extractor\Util;
 
 use RecursiveDirectoryIterator;
@@ -20,14 +22,14 @@ use RecursiveIteratorIterator;
  */
 class Filesystem
 {
-    private $processExecutor;
+    private ProcessExecutor $processExecutor;
 
     public function __construct(?ProcessExecutor $executor = null)
     {
         $this->processExecutor = $executor ?: new ProcessExecutor();
     }
 
-    public function remove($file)
+    public function remove(string $file): bool
     {
         if (is_dir($file)) {
             return $this->removeDirectory($file);
@@ -51,7 +53,7 @@ class Filesystem
      *
      * @throws \RuntimeException
      */
-    private function removeDirectory($directory)
+    private function removeDirectory(string $directory): bool
     {
         if ($this->isSymlinkedDirectory($directory)) {
             return $this->unlinkSymlinkedDirectory($directory);
@@ -97,7 +99,7 @@ class Filesystem
      * @param  string $directory
      * @return bool
      */
-    private function removeDirectoryPhp($directory)
+    private function removeDirectoryPhp(string $directory): bool
     {
         $it = new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS);
         $ri = new RecursiveIteratorIterator($it, RecursiveIteratorIterator::CHILD_FIRST);
@@ -113,7 +115,7 @@ class Filesystem
         return $this->rmdir($directory);
     }
 
-    private function ensureDirectoryExists($directory)
+    private function ensureDirectoryExists(string $directory): void
     {
         if (!is_dir($directory)) {
             if (file_exists($directory)) {
@@ -137,7 +139,7 @@ class Filesystem
      *
      * @throws \RuntimeException
      */
-    private function unlink($path)
+    private function unlink(string $path): bool
     {
         if (!@$this->unlinkImplementation($path)) {
             // retry after a bit on windows since it tends to be touchy with mass removals
@@ -163,7 +165,7 @@ class Filesystem
      *
      * @throws \RuntimeException
      */
-    private function rmdir($path)
+    private function rmdir(string $path): bool
     {
         if (!@rmdir($path)) {
             // retry after a bit on windows since it tends to be touchy with mass removals
@@ -190,7 +192,7 @@ class Filesystem
      * @param string $source
      * @param string $target
      */
-    private function copyThenRemove($source, $target)
+    private function copyThenRemove(string $source, string $target): void
     {
         if (!is_dir($source)) {
             copy($source, $target);
@@ -215,14 +217,16 @@ class Filesystem
         $this->removeDirectoryPhp($source);
     }
 
-    public function rename($source, $target)
+    public function rename(string $source, string $target): void
     {
         if (true === @rename($source, $target)) {
             return;
         }
 
         if (!function_exists('proc_open')) {
-            return $this->copyThenRemove($source, $target);
+            $this->copyThenRemove($source, $target);
+
+            return;
         }
 
         if (defined('PHP_WINDOWS_VERSION_BUILD')) {
@@ -252,10 +256,10 @@ class Filesystem
             }
         }
 
-        return $this->copyThenRemove($source, $target);
+        $this->copyThenRemove($source, $target);
     }
 
-    private function getProcess()
+    private function getProcess(): ProcessExecutor
     {
         return new ProcessExecutor();
     }
@@ -269,7 +273,7 @@ class Filesystem
      *
      * @return bool
      */
-    private function unlinkImplementation($path)
+    private function unlinkImplementation(string $path): bool
     {
         if (defined('PHP_WINDOWS_VERSION_BUILD') && is_dir($path) && is_link($path)) {
             return rmdir($path);
@@ -278,7 +282,7 @@ class Filesystem
         return unlink($path);
     }
 
-    private function isSymlinkedDirectory($directory)
+    private function isSymlinkedDirectory(string $directory): bool
     {
         if (!is_dir($directory)) {
             return false;
@@ -294,7 +298,7 @@ class Filesystem
      *
      * @return bool
      */
-    private function unlinkSymlinkedDirectory($directory)
+    private function unlinkSymlinkedDirectory(string $directory): bool
     {
         $resolved = $this->resolveSymlinkedDirectorySymlink($directory);
 
@@ -308,7 +312,7 @@ class Filesystem
      *
      * @return string resolved path to symbolic link or original pathname (unresolved)
      */
-    private function resolveSymlinkedDirectorySymlink($pathname)
+    private function resolveSymlinkedDirectorySymlink(string $pathname): string
     {
         if (!is_dir($pathname)) {
             return $pathname;

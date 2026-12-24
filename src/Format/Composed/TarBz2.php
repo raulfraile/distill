@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format\Composed;
 
 use Distill\Format\AbstractComposedFormat;
@@ -31,7 +33,7 @@ class TarBz2 extends AbstractComposedFormat
     /**
      * {@inheritdoc}
      */
-    public function getCanonicalExtension()
+    public function getCanonicalExtension(): string
     {
         return 'tar.bz2';
     }
@@ -39,7 +41,7 @@ class TarBz2 extends AbstractComposedFormat
     /**
      * {@inheritdoc}
      */
-    public function getExtensions()
+    public function getExtensions(): array
     {
         return ['tar.bz2', 'tar.bz', 'tbz2', 'tbz', 'tb2'];
     }
@@ -47,7 +49,7 @@ class TarBz2 extends AbstractComposedFormat
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }

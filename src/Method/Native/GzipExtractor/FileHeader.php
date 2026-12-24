@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Native\GzipExtractor;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
@@ -25,62 +27,62 @@ class FileHeader
     const FLAGS_NAME = 0x08;
     const FLAGS_COMMENT = 0x10;
 
-    protected $reservedFlags = [0x20, 0x40, 0x80];
+    protected array $reservedFlags = [0x20, 0x40, 0x80];
 
     /**
      * Compression method.
      * @var int
      */
-    protected $compressionMethod;
+    protected ?int $compressionMethod = null;
 
     /**
      * Flags.
      * @var int
      */
-    protected $flags;
+    protected ?int $flags = null;
 
     /**
      * Extra flags.
      * @var int
      */
-    protected $extraFlags;
+    protected ?int $extraFlags = null;
 
     /**
      * Modification time.
      * @var \DateTime
      */
-    protected $modificationTime;
+    protected ?\DateTime $modificationTime = null;
 
     /**
      * Type of filesystem on which compression took place.
      * @var int
      */
-    protected $operatingSystem;
+    protected ?int $operatingSystem = null;
 
     /**
      * CRC16 of the header.
-     * @var string
+     * @var int
      */
-    protected $crc16;
+    protected ?int $crc16 = null;
 
     /**
      * Original filename
      * @var string
      */
-    protected $originalFilename;
+    protected ?string $originalFilename = null;
 
     /**
      * Comment.
      * @var string
      */
-    protected $comment;
+    protected ?string $comment = null;
 
     /**
      * @var array
      */
-    protected $extraSubfields;
+    protected ?array $extraSubfields = null;
 
-    protected $extraData;
+    protected ?string $extraData = null;
 
     /**
      * Creates an instance from a resource.
@@ -91,11 +93,16 @@ class FileHeader
      *
      * @return FileHeader
      */
-    public static function createFromResource($filename, $fileHandler)
+    public static function createFromResource(string $filename, $fileHandler): self
     {
         $header = new FileHeader();
 
-        $data = unpack("nmagicNumber/C1compressionMethod/C1flags/LmodificationTime/C1extraFlags/C1os", fread($fileHandler, 10));
+        $rawHeader = fread($fileHandler, 10);
+        if (false === $rawHeader || 10 !== strlen($rawHeader)) {
+            throw new FileCorruptedException($filename);
+        }
+
+        $data = unpack("nmagicNumber/C1compressionMethod/C1flags/LmodificationTime/C1extraFlags/C1os", $rawHeader);
 
         // check magic number and compression method
         if (self::MAGIC_NUMBER !== $data['magicNumber'] ||
@@ -144,7 +151,7 @@ class FileHeader
      *
      * @return string Zero-terminated string.
      */
-    public static function readString($fileHandler)
+    public static function readString($fileHandler): string
     {
         $result = '';
         while (($char = fread($fileHandler, 1)) != "\0") {
@@ -159,7 +166,7 @@ class FileHeader
      *
      * @return int Compression method.
      */
-    public function getCompressionMethod()
+    public function getCompressionMethod(): ?int
     {
         return $this->compressionMethod;
     }
@@ -168,9 +175,9 @@ class FileHeader
      * Sets the compression method.
      * @param int $compressionMethod Compression method.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setCompressionMethod($compressionMethod)
+    public function setCompressionMethod(int $compressionMethod): static
     {
         $this->compressionMethod = $compressionMethod;
 
@@ -182,7 +189,7 @@ class FileHeader
      *
      * @return int Flags.
      */
-    public function getFlags()
+    public function getFlags(): ?int
     {
         return $this->flags;
     }
@@ -191,9 +198,9 @@ class FileHeader
      * Sets the flags.
      * @param int $flags Flags.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setFlags($flags)
+    public function setFlags(int $flags): static
     {
         $this->flags = $flags;
 
@@ -209,7 +216,7 @@ class FileHeader
      *
      * @return \DateTime
      */
-    public function getModificationTime()
+    public function getModificationTime(): ?\DateTime
     {
         return $this->modificationTime;
     }
@@ -218,9 +225,9 @@ class FileHeader
      * Sets the modification time.
      * @param \DateTime $modificationTime Modification time.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setModificationTime(\DateTime $modificationTime)
+    public function setModificationTime(\DateTime $modificationTime): static
     {
         $this->modificationTime = $modificationTime;
 
@@ -231,11 +238,11 @@ class FileHeader
      * Sets the modification time from Unix Epoch.
      * @param int $modificationTime Seconds since 00:00:00 GMT, Jan. 1, 1970.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setModificationTimeFromUnixEpoch($modificationTime)
+    public function setModificationTimeFromUnixEpoch(int $modificationTime): static
     {
-        $this->modificationTime = \DateTime::createFromFormat('U', $modificationTime);
+        $this->modificationTime = new \DateTime('@'.$modificationTime);
 
         return $this;
     }
@@ -263,7 +270,7 @@ class FileHeader
      *
      * @return int Type of filesystem.
      */
-    public function getOperatingSystem()
+    public function getOperatingSystem(): ?int
     {
         return $this->operatingSystem;
     }
@@ -272,9 +279,9 @@ class FileHeader
      * Sets the type of filesystem on which compression took place.
      * @param int $operatingSystem Type of filesystem.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setOperatingSystem($operatingSystem)
+    public function setOperatingSystem(int $operatingSystem): static
     {
         $this->operatingSystem = $operatingSystem;
 
@@ -284,20 +291,20 @@ class FileHeader
     /**
      * Gets the CRC16 value of the header.
      *
-     * @return string CRC16 of the header.
+     * @return int CRC16 of the header.
      */
-    public function getCrc16()
+    public function getCrc16(): ?int
     {
         return $this->crc16;
     }
 
     /**
      * Sets the CRC16 value of the header.
-     * @param string $crc16 CRC16 value
+     * @param int $crc16 CRC16 value
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setCrc16($crc16)
+    public function setCrc16(int $crc16): static
     {
         $this->crc16 = $crc16;
 
@@ -309,7 +316,7 @@ class FileHeader
      *
      * @return string Original name.
      */
-    public function getOriginalFilename()
+    public function getOriginalFilename(): ?string
     {
         return $this->originalFilename;
     }
@@ -318,9 +325,9 @@ class FileHeader
      * Sets the original name of the compresses file.
      * @param string $originalFilename Original name.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setOriginalFilename($originalFilename)
+    public function setOriginalFilename(string $originalFilename): static
     {
         $this->originalFilename = $originalFilename;
 
@@ -332,7 +339,7 @@ class FileHeader
      *
      * @return string Comment.
      */
-    public function getComment()
+    public function getComment(): ?string
     {
         return $this->comment;
     }
@@ -341,9 +348,9 @@ class FileHeader
      * Sets the comment included in the file.
      * @param string $comment Comment.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setComment($comment)
+    public function setComment(string $comment): static
     {
         $this->comment = $comment;
 
@@ -355,7 +362,7 @@ class FileHeader
      *
      * @return int Extra flags.
      */
-    public function getExtraFlags()
+    public function getExtraFlags(): ?int
     {
         return $this->extraFlags;
     }
@@ -364,9 +371,9 @@ class FileHeader
      * Sets the extra flags.
      * @param int $extraFlags Extra flags.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setExtraFlags($extraFlags)
+    public function setExtraFlags(int $extraFlags): static
     {
         $this->extraFlags = $extraFlags;
 
@@ -378,19 +385,19 @@ class FileHeader
      *
      * @return array Extra subfields.
      */
-    public function getExtraSubfields()
+    public function getExtraSubfields(): ?array
     {
         return $this->extraSubfields;
     }
 
     /**
      * Sets the extra subfields (SI1 and SI2).
-     * @param string $si1 SI1 subfield.
-     * @param string $si2 SI2 subfield.
+     * @param int $si1 SI1 subfield.
+     * @param int $si2 SI2 subfield.
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setExtraSubfields($si1, $si2)
+    public function setExtraSubfields(int $si1, int $si2): static
     {
         $this->extraSubfields = [$si1, $si2];
 
@@ -402,7 +409,7 @@ class FileHeader
      *
      * @return string Extra data.
      */
-    public function getExtraData()
+    public function getExtraData(): ?string
     {
         return $this->extraData;
     }
@@ -411,9 +418,9 @@ class FileHeader
      * Sets extra data.
      * @param string $extraData Extra data
      *
-     * @return FileHeader
+     * @return $this
      */
-    public function setExtraData($extraData)
+    public function setExtraData(string $extraData): static
     {
         $this->extraData = $extraData;
 

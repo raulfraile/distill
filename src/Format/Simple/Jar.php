@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format\Simple;
 
 class Jar extends Zip
@@ -16,7 +18,7 @@ class Jar extends Zip
     /**
      * {@inheritdoc}
      */
-    public function getExtensions()
+    public function getExtensions(): array
     {
         return ['jar'];
     }
@@ -24,7 +26,7 @@ class Jar extends Zip
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }

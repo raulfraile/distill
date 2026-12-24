@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception;
 
 /**
@@ -22,23 +24,26 @@ class InvalidArgumentException extends \InvalidArgumentException implements Exce
      * Invalid argument name.
      * @var string
      */
-    protected $argument;
+    protected string $argument;
 
     /**
      * Error message.
      * @var string
      */
-    protected $error;
+    protected string $error;
 
     /**
      * Constructor
      * @param string     $argument Argument.
      * @param string     $error    Error.
      * @param int        $code     Exception code
-     * @param \Exception $previous Previous exception
+     * @param \Throwable $previous Previous exception
      */
-    public function __construct($argument, $error, $code = 0, ?\Exception $previous = null)
+    public function __construct(string $argument, string $error, int $code = 0, ?\Throwable $previous = null)
     {
+        $this->argument = $argument;
+        $this->error = $error;
+
         $message = sprintf('Invalid argument "%s": %s', $argument, $error);
 
         parent::__construct($message, $code, $previous);
@@ -49,7 +54,7 @@ class InvalidArgumentException extends \InvalidArgumentException implements Exce
      *
      * @return string
      */
-    public function getArgument()
+    public function getArgument(): string
     {
         return $this->argument;
     }
@@ -59,7 +64,7 @@ class InvalidArgumentException extends \InvalidArgumentException implements Exce
      *
      * @return string
      */
-    public function getError()
+    public function getError(): string
     {
         return $this->error;
     }

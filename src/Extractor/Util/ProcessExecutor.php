@@ -10,6 +10,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Extractor\Util;
 
 use Symfony\Component\Process\Process;
@@ -19,10 +21,10 @@ use Symfony\Component\Process\Process;
  */
 class ProcessExecutor
 {
-    protected static $timeout = 300;
+    protected static int $timeout = 300;
 
-    protected $captureOutput;
-    protected $errorOutput;
+    protected bool $captureOutput = false;
+    protected ?string $errorOutput = null;
 
     /**
      * runs a process on the commandline
@@ -33,7 +35,7 @@ class ProcessExecutor
      * @param  string $cwd     the working directory
      * @return int    statuscode
      */
-    public function execute($command, &$output = null, $cwd = null)
+    public function execute(string $command, &$output = null, ?string $cwd = null): int
     {
         // make sure that null translate to the proper directory in case the dir is a symlink
         // and we call a git command, because msysgit does not handle symlinks properly
@@ -57,7 +59,7 @@ class ProcessExecutor
         return $process->getExitCode();
     }
 
-    public function splitLines($output)
+    public function splitLines(string $output): array
     {
         $output = trim($output);
 
@@ -69,12 +71,12 @@ class ProcessExecutor
      *
      * @return string
      */
-    public function getErrorOutput()
+    public function getErrorOutput(): ?string
     {
         return $this->errorOutput;
     }
 
-    public function outputHandler($type, $buffer)
+    public function outputHandler(string $type, string $buffer): void
     {
         if ($this->captureOutput) {
             return;
@@ -83,12 +85,12 @@ class ProcessExecutor
         echo $buffer;
     }
 
-    public static function getTimeout()
+    public static function getTimeout(): int
     {
         return static::$timeout;
     }
 
-    public static function setTimeout($timeout)
+    public static function setTimeout(int $timeout): void
     {
         static::$timeout = $timeout;
     }
@@ -101,7 +103,7 @@ class ProcessExecutor
      * @return string The escaped argument
      */
 
-    public static function escape($argument)
+    public static function escape(string $argument): string
     {
         return escapeshellarg($argument);
     }

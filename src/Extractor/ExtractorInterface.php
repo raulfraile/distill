@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Extractor;
 
 use Distill\Format\FormatChainInterface;
@@ -23,5 +25,5 @@ interface ExtractorInterface
      *
      * @return bool Returns TRUE when successful, FALSE otherwise
      */
-    public function extract($source, $target, FormatChainInterface $format);
+    public function extract(string $source, string $target, FormatChainInterface $format): bool;
 }

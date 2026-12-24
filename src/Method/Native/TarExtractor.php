@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Native;
 
 use Distill\Exception;
@@ -38,7 +40,7 @@ class TarExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, FormatInterface $format)
+    public function extract(string $file, string $target, FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
@@ -50,7 +52,7 @@ class TarExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         return true;
     }
@@ -58,7 +60,7 @@ class TarExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }
@@ -72,7 +74,7 @@ class TarExtractor extends AbstractMethod
      *
      * @return array
      */
-    protected function readBlockHeader($fileHandler, $filename)
+    protected function readBlockHeader($fileHandler, string $filename): array
     {
         $data = fread($fileHandler, self::SIZE_HEADER_BLOCK);
 
@@ -85,8 +87,8 @@ class TarExtractor extends AbstractMethod
             'mode' => (int) trim(substr($data, 100, 8)),
             'owner_id' => (int) trim(substr($data, 108, 8)),
             'group_id' => (int) trim(substr($data, 116, 8)),
-            'size' => octdec(trim(substr($data, 124, 12))),
-            'modification_time' => octdec(trim(substr($data, 136, 12))),
+            'size' => $this->parseOctal(substr($data, 124, 12)),
+            'modification_time' => $this->parseOctal(substr($data, 136, 12)),
             'checksum' => trim(substr($data, 148, 8)),
             'type' => (int) trim(substr($data, 156, 1)),
             'link' => trim(substr($data, 157, 100)),
@@ -113,9 +115,22 @@ class TarExtractor extends AbstractMethod
         $headers['is_empty'] = false;
 
         $computedChecksum = $this->calculateChecksum($data);
-        $headers['is_valid_checksum'] = $computedChecksum === octdec($headers['checksum']);
+        $headers['is_valid_checksum'] = $computedChecksum === $this->parseOctal($headers['checksum']);
 
         return $headers;
+    }
+
+    /**
+     * Parses an octal number from a header field.
+     * @param string $field Header field.
+     *
+     * @return int Parsed number, 0 if the field is not a valid octal number.
+     */
+    protected function parseOctal(string $field): int
+    {
+        $field = trim($field);
+
+        return 1 === preg_match('/^[0-7]+$/', $field) ? (int) octdec($field) : 0;
     }
 
     /**
@@ -128,7 +143,7 @@ class TarExtractor extends AbstractMethod
      *
      * @return int
      */
-    protected function calculateChecksum($headerBlock)
+    protected function calculateChecksum(string $headerBlock): int
     {
         $checksum = 0;
         for ($i = 0; $i<self::SIZE_HEADER_BLOCK; $i++) {
@@ -149,7 +164,7 @@ class TarExtractor extends AbstractMethod
      *
      * @return string Block contents.
      */
-    protected function readBlockData($fileHandler, $size)
+    protected function readBlockData($fileHandler, int $size): string
     {
         $blockSize = $size + (512 - ($size % 512));
         $data = fread($fileHandler, $size);
@@ -164,7 +179,7 @@ class TarExtractor extends AbstractMethod
      *
      * @return bool TRUE if it is end-of-file, FALSE otherwise.
      */
-    protected function isEof($fileHandler)
+    protected function isEof($fileHandler): bool
     {
         $currentPosition = ftell($fileHandler);
 
@@ -191,7 +206,7 @@ class TarExtractor extends AbstractMethod
      *
      * @return bool
      */
-    protected function extractTarFile($filename, $target)
+    protected function extractTarFile(string $filename, string $target): bool
     {
         $fileHandler = fopen($filename, 'r');
         $hardlinks = [];
@@ -238,7 +253,7 @@ class TarExtractor extends AbstractMethod
         return true;
     }
 
-    protected function doExtractFile($location, Array $fields, $fileHandler)
+    protected function doExtractFile(string $location, array $fields, $fileHandler): void
     {
         $this->getFilesystem()->mkdir(dirname($location));
 
@@ -250,12 +265,12 @@ class TarExtractor extends AbstractMethod
         }
     }
 
-    protected function doExtractDir($location)
+    protected function doExtractDir(string $location): void
     {
         $this->getFilesystem()->mkdir($location);
     }
 
-    protected function doExtractHardLink($location, Array $fields, $target)
+    protected function doExtractHardLink(string $location, array $fields, string $target): void
     {
         $origin = $target . DIRECTORY_SEPARATOR . $fields['link'];
 
@@ -272,7 +287,7 @@ class TarExtractor extends AbstractMethod
         }
     }
 
-    protected function doExtractSymLink($location, Array $fields)
+    protected function doExtractSymLink(string $location, array $fields): void
     {
         $this->getFilesystem()->symlink($fields['link'], $location, true);
     }
@@ -280,7 +295,7 @@ class TarExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(?FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_LOWEST;
     }
@@ -288,7 +303,7 @@ class TarExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(FormatInterface $format)
+    public function isFormatSupported(FormatInterface $format): bool
     {
         return $format instanceof Tar;
     }

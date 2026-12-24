@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format\Simple;
 
 use Distill\Format\AbstractFormat;
@@ -29,7 +31,7 @@ class Zip extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public function getCompressionRatioLevel()
+    public function getCompressionRatioLevel(): int
     {
         return FormatInterface::RATIO_LEVEL_LOW;
     }
@@ -37,7 +39,7 @@ class Zip extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public function getExtensions()
+    public function getExtensions(): array
     {
         return ['zip', 'zipx'];
     }
@@ -45,7 +47,7 @@ class Zip extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }
@@ -53,7 +55,7 @@ class Zip extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public static function getSamples()
+    public static function getSamples(): array
     {
         return [
             self::SAMPLE_REGULAR => self::getSampleFullPath('file.zip')

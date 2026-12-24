@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Command;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
@@ -24,7 +26,7 @@ class Ar extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, Format\FormatInterface $format)
+    public function extract(string $file, string $target, Format\FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
@@ -43,7 +45,7 @@ class Ar extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         if (null === $this->supported) {
             $this->supported = $this->existsCommand('ar');
@@ -55,12 +57,12 @@ class Ar extends AbstractCommandMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }
 
-    public function isFormatSupported(?Format\FormatInterface $format = null)
+    public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
         return $format instanceof Format\Simple\Ar;
     }

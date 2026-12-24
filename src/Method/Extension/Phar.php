@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Extension;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
@@ -26,7 +28,7 @@ class Phar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, Format\FormatInterface $format)
+    public function extract(string $file, string $target, Format\FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
@@ -44,7 +46,7 @@ class Phar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         if (null === $this->supported) {
             $this->supported = extension_loaded('Phar');
@@ -56,7 +58,7 @@ class Phar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }
@@ -64,7 +66,7 @@ class Phar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_MIDDLE;
     }
@@ -72,7 +74,7 @@ class Phar extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(Format\FormatInterface $format)
+    public function isFormatSupported(Format\FormatInterface $format): bool
     {
         return $format instanceof Format\Simple\Phar;
     }

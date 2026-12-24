@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Native;
 
 use Distill\Exception;
@@ -39,18 +41,18 @@ class GzipExtractor extends AbstractMethod
     const HDIST_INITIAL_VALUE = 1;
     const HCLEN_INITIAL_VALUE = 4;
 
-    protected $codeLenghtsOrders = [
+    protected array $codeLenghtsOrders = [
         16, 17, 18, 0, 8, 7, 9, 6, 10, 5,
         11, 4, 12, 3, 13, 2, 14, 1, 15,
     ];
 
-    protected $distanceBase = [
+    protected array $distanceBase = [
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97,
         129, 193, 257, 385, 513, 769, 1025, 1537, 2049,
         3073, 4097, 6145, 8193, 12289, 16385, 24577,
     ];
 
-    protected $lengthBase = [
+    protected array $lengthBase = [
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17,
         19, 23, 27, 31, 35, 43, 51, 59, 67, 83,
         99, 115, 131, 163, 195, 227, 258,
@@ -59,7 +61,7 @@ class GzipExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function extract($file, $target, FormatInterface $format)
+    public function extract(string $file, string $target, FormatInterface $format): bool
     {
         $this->checkSupport($format);
 
@@ -71,7 +73,7 @@ class GzipExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isSupported()
+    public function isSupported(): bool
     {
         return true;
     }
@@ -79,7 +81,7 @@ class GzipExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }
@@ -87,7 +89,7 @@ class GzipExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(?FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_LOWEST;
     }
@@ -95,7 +97,7 @@ class GzipExtractor extends AbstractMethod
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(FormatInterface $format)
+    public function isFormatSupported(FormatInterface $format): bool
     {
         return $format instanceof Gz;
     }
@@ -109,56 +111,24 @@ class GzipExtractor extends AbstractMethod
      *
      * @return bool
      */
-    protected function extractGzipFile($filename, $target)
+    protected function extractGzipFile(string $filename, string $target): bool
     {
         $fileHandler = fopen($filename, 'rb');
 
-        $bitReader = new BitReader($fileHandler);
-
-        // read file header
         try {
             $fileHeader = FileHeader::createFromResource($filename, $fileHandler);
-        } catch (Exception\IO\Input\FileCorruptedException $e) {
-            throw $e;
-        }
+            $result = $this->uncompressBlocks($fileHandler);
 
-        // read compressed blocks
-        $result = '';
-        $isBlockFinal = false;
-
-        while (false === $isBlockFinal) {
-            $isBlockFinal = 1 === $bitReader->read(1);
-            $compressionType = $bitReader->read(2);
-
-            if (self::COMPRESSION_TYPE_NON_COMPRESSED === $compressionType) {
-                // no compression
-                $data = unpack("vlength/vlengthOneComplement", fread($fileHandler, 4));
-
-                $result .= fread($fileHandler, $data['length']);
-            } else {
-                // compression
-                if (self::COMPRESSION_TYPE_FIXED_HUFFMAN === $compressionType) {
-                    list($literalsTree, $distancesTree) = $this->getFixedHuffmanTrees();
-                } elseif (self::COMPRESSION_TYPE_DYNAMIC_HUFFMAN === $compressionType) {
-                    list($literalsTree, $distancesTree) = $this->getDynamicHuffmanTrees($bitReader);
-                } else {
-                    throw new Exception\IO\Input\FileCorruptedException($filename);
-                }
-
-                $result .= $this->uncompressCompressedBlock($literalsTree, $distancesTree, $bitReader, $result);
+            // check crc32
+            $footer = unpack('Vcrc/Visize', $this->readBytes($fileHandler, 8));
+            if ($footer['crc'] !== crc32($result)) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
             }
-
-            $literalsTree = null;
-            $distancesTree = null;
+        } catch (\UnexpectedValueException $e) {
+            throw new Exception\IO\Input\FileCorruptedException($filename, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH, 0, $e);
+        } finally {
+            fclose($fileHandler);
         }
-
-        // check crc32
-        $footer = unpack('Vcrc/Visize', fread($fileHandler, 8));
-        if ($footer['crc'] !== crc32($result)) {
-            throw new Exception\IO\Input\FileCorruptedException($filename);
-        }
-
-        fclose($fileHandler);
 
         // write file
         $outputFilename = $fileHeader->getOriginalFilename();
@@ -172,6 +142,87 @@ class GzipExtractor extends AbstractMethod
     }
 
     /**
+     * Uncompresses all the blocks.
+     * @param resource $fileHandler File handler, placed at the first block.
+     *
+     * @throws \UnexpectedValueException When the compressed data is not valid.
+     *
+     * @return string Uncompressed data.
+     */
+    protected function uncompressBlocks($fileHandler): string
+    {
+        $bitReader = new BitReader($fileHandler);
+        $result = '';
+        $isBlockFinal = false;
+
+        while (false === $isBlockFinal) {
+            $isBlockFinal = 1 === $bitReader->read(1);
+            $compressionType = $bitReader->read(2);
+
+            if (self::COMPRESSION_TYPE_NON_COMPRESSED === $compressionType) {
+                // no compression
+                $data = unpack("vlength/vlengthOneComplement", $this->readBytes($fileHandler, 4));
+
+                $result .= $this->readBytes($fileHandler, $data['length']);
+
+                continue;
+            }
+
+            // compression
+            if (self::COMPRESSION_TYPE_FIXED_HUFFMAN === $compressionType) {
+                [$literalsTree, $distancesTree] = $this->getFixedHuffmanTrees();
+            } elseif (self::COMPRESSION_TYPE_DYNAMIC_HUFFMAN === $compressionType) {
+                [$literalsTree, $distancesTree] = $this->getDynamicHuffmanTrees($bitReader);
+            } else {
+                throw new \UnexpectedValueException('Unknown compression type');
+            }
+
+            $result .= $this->uncompressCompressedBlock($literalsTree, $distancesTree, $bitReader, $result);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Reads an exact number of bytes.
+     * @param resource $fileHandler File handler.
+     * @param int      $length      Number of bytes.
+     *
+     * @throws \UnexpectedValueException When there are not enough bytes.
+     *
+     * @return string
+     */
+    protected function readBytes($fileHandler, int $length): string
+    {
+        // fread() does not accept a length of zero
+        $data = $length > 0 ? fread($fileHandler, $length) : '';
+        if (false === $data || strlen($data) !== $length) {
+            throw new \UnexpectedValueException('Unexpected end of file');
+        }
+
+        return $data;
+    }
+
+    /**
+     * Decodes the next symbol.
+     * @param HuffmanTree $tree      Huffman tree.
+     * @param BitReader   $bitReader Bit reader.
+     *
+     * @throws \UnexpectedValueException When there is no symbol for the next bits.
+     *
+     * @return int Symbol.
+     */
+    protected function readSymbol(HuffmanTree $tree, BitReader $bitReader): int
+    {
+        $symbol = $tree->findNextSymbol($bitReader);
+        if (false === $symbol) {
+            throw new \UnexpectedValueException('Invalid Huffman code');
+        }
+
+        return $symbol;
+    }
+
+    /**
      * Uncompresses a compressed block (fixed or dynamic Huffman) and saves the result in the
      * $result input variable.
      * @param HuffmanTree $literalsTree  Literals Huffman tree.
@@ -179,18 +230,17 @@ class GzipExtractor extends AbstractMethod
      * @param BitReader   $bitReader     Bit reader.
      * @param string      $window        Window.
      *
-     * @return bool|string
+     * @throws \UnexpectedValueException When the compressed data is not valid.
+     *
+     * @return string
      */
-    protected function uncompressCompressedBlock(HuffmanTree $literalsTree, HuffmanTree $distancesTree, BitReader $bitReader, $window)
+    protected function uncompressCompressedBlock(HuffmanTree $literalsTree, HuffmanTree $distancesTree, BitReader $bitReader, string $window): string
     {
         $endOfBlock = false;
         $result = '';
         $resultLength = 0;
         while (false === $endOfBlock) {
-            $decoded = $literalsTree->findNextSymbol($bitReader);
-            if (false === $decoded) {
-                return false;
-            }
+            $decoded = $this->readSymbol($literalsTree, $bitReader);
 
             if (256 === $decoded) {
                 $endOfBlock = true;
@@ -204,7 +254,7 @@ class GzipExtractor extends AbstractMethod
                     $lengthExtra = $bitReader->read($lengthExtraBits);
                 }
 
-                $distance = $distancesTree->findNextSymbol($bitReader);
+                $distance = $this->readSymbol($distancesTree, $bitReader);
                 $distanceExtra = $bitReader->read($this->getExtraDistanceBits($distance));
 
                 $d = $this->distanceBase[$distance] + $distanceExtra;
@@ -235,7 +285,7 @@ class GzipExtractor extends AbstractMethod
      *
      * @return HuffmanTree[] Literals tree and distances tree.
      */
-    protected function getFixedHuffmanTrees()
+    protected function getFixedHuffmanTrees(): array
     {
         return [
             HuffmanTree::createFromLengths(array_merge(
@@ -254,7 +304,7 @@ class GzipExtractor extends AbstractMethod
      *
      * @return HuffmanTree[] Literals tree and distances tree.
      */
-    protected function getDynamicHuffmanTrees(BitReader $bitReader)
+    protected function getDynamicHuffmanTrees(BitReader $bitReader): array
     {
         $literalsNumber = $bitReader->read(self::HLIT_BITS) + self::HLIT_INITIAL_VALUE;
         $distancesNumber = $bitReader->read(self::HDIST_BITS) + self::HDIST_INITIAL_VALUE;
@@ -273,11 +323,7 @@ class GzipExtractor extends AbstractMethod
         $literalAndDistanceLengths = [];
         $previousCodeLength = 0;
         while ($i < ($literalsNumber + $distancesNumber)) {
-            $symbol = $codeLengthsTree->findNextSymbol($bitReader);
-
-            if (false === $symbol) {
-                return false;
-            }
+            $symbol = $this->readSymbol($codeLengthsTree, $bitReader);
 
             if ($symbol >= 0 && $symbol <= 15) {
                 // "normal" length
@@ -322,14 +368,14 @@ class GzipExtractor extends AbstractMethod
      *
      * @return int Number of bits.
      */
-    protected function getExtraLengthBits($value)
+    protected function getExtraLengthBits(int $value): int
     {
         if (($value >= 257 && $value <= 260) || $value === 285) {
             return 0;
         } elseif ($value >= 261 && $value <= 284) {
             return (($value - 257) >> 2) - 1;
         } else {
-            throw new Exception\InvalidArgumentException('value', 'Invalid value');
+            throw new \UnexpectedValueException('Invalid value');
         }
     }
 
@@ -339,14 +385,14 @@ class GzipExtractor extends AbstractMethod
      *
      * @return int Number of bits.
      */
-    public function getExtraDistanceBits($value)
+    public function getExtraDistanceBits(int $value): int
     {
         if ($value >= 0 && $value <= 1) {
             return 0;
         } elseif ($value >= 2 && $value <= 29) {
             return ($value >> 1) -1;
         } else {
-            throw new Exception\InvalidArgumentException('value', 'Invalid value');
+            throw new \UnexpectedValueException('Invalid value');
         }
     }
 }

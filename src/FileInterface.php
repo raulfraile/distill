@@ -9,46 +9,48 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Format\FormatChainInterface;
 
-interface FileInterface
+interface FileInterface extends \Stringable
 {
     /**
      * Converts a file object into an string.
      *
      * @return string
      */
-    public function __toString();
+    public function __toString(): string;
 
     /**
      * Sets the file path.
      * @param string $path File path
      *
-     * @return FileInterface
+     * @return $this
      */
-    public function setPath($path);
+    public function setPath(string $path): static;
 
     /**
      * Gets the file path.
      *
      * @return string File path.
      */
-    public function getPath();
+    public function getPath(): string;
 
     /**
      * Sets the file format.
      * @param FormatChainInterface $formatChain Format chain.
      *
-     * @return FileInterface
+     * @return $this
      */
-    public function setFormatChain(FormatChainInterface $formatChain);
+    public function setFormatChain(FormatChainInterface $formatChain): static;
 
     /**
      * Gets the file format.
      *
      * @return FormatChainInterface File format
      */
-    public function getFormatChain();
+    public function getFormatChain(): FormatChainInterface;
 }

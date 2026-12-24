@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 interface FormatChainInterface
@@ -18,34 +20,34 @@ interface FormatChainInterface
      *
      * @return FormatInterface[]
      */
-    public function getChainFormats();
+    public function getChainFormats(): array;
 
     /**
      * Checks whether the chain is empty or not.
      *
      * @return boolean TRUE when is empty, FALSE otherwise.
      */
-    public function isEmpty();
+    public function isEmpty(): bool;
 
     /**
      * Gets the compression ratio level for the whole chain.
      *
      * @return integer Compression ratio level (0: low, 10: high)
      */
-    public function getCompressionRatioLevel();
+    public function getCompressionRatioLevel(): int;
 
     /**
      * Gets the number of formats contained in the chain.
      *
      * @return int Number of formats.
      */
-    public function count();
+    public function count(): int;
 
     /**
      * Adds a new format to the chain.
      * @param FormatInterface $format Format to be added.
      *
-     * @return FormatChainInterface
+     * @return $this
      */
-    public function add(FormatInterface $format);
+    public function add(FormatInterface $format): static;
 }

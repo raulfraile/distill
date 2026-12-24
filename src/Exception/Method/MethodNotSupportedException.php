@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception\Method;
 
 use Distill\Method\MethodInterface;
@@ -19,15 +21,15 @@ class MethodNotSupportedException extends Exception
      * Method.
      * @var MethodInterface
      */
-    protected $method;
+    protected MethodInterface $method;
 
     /**
      * Constructor.
      * @param MethodInterface $method   Method
      * @param int             $code     Exception code
-     * @param \Exception      $previous Previous exception
+     * @param \Throwable      $previous Previous exception
      */
-    public function __construct(MethodInterface $method, $code = 0, ?\Exception $previous = null)
+    public function __construct(MethodInterface $method, int $code = 0, ?\Throwable $previous = null)
     {
         $this->method = $method;
 
@@ -39,7 +41,7 @@ class MethodNotSupportedException extends Exception
     /**
      * @return MethodInterface
      */
-    public function getMethod()
+    public function getMethod(): MethodInterface
     {
         return $this->method;
     }

@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method;
 
 use Distill\Format\FormatInterface;
@@ -35,14 +37,14 @@ interface MethodInterface
      *
      * @return bool Returns TRUE when successful, FALSE otherwise
      */
-    public function extract($file, $path, FormatInterface $format);
+    public function extract(string $file, string $path, FormatInterface $format): bool;
 
     /**
      * Checks whether the method is supported in the current system.
      *
      * @return bool Returns TRUE if the method can be used.
      */
-    public function isSupported();
+    public function isSupported(): bool;
 
     /**
      * Gets the method key name.
@@ -50,7 +52,7 @@ interface MethodInterface
      *
      * @return string Method name
      */
-    public static function getName();
+    public static function getName(): string;
 
     /**
      * Gets the method class FQN.
@@ -58,7 +60,7 @@ interface MethodInterface
      *
      * @return string Method FQN.
      */
-    public static function getClass();
+    public static function getClass(): string;
 
     /**
      * Gets the uncompression speed level for the format.
@@ -66,7 +68,7 @@ interface MethodInterface
      *
      * @return integer Uncompression speed level (0: low, 10: high)
      */
-    public static function getUncompressionSpeedLevel(?FormatInterface $format = null);
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int;
 
     /**
      * Gets the stability level of the method.
@@ -86,5 +88,5 @@ interface MethodInterface
      *
      * @return bool TRUE if it is registered, FALSE otherwise.
      */
-    public function isFormatSupported(FormatInterface $format);
+    public function isFormatSupported(FormatInterface $format): bool;
 }

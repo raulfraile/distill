@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception;
 
 /**
@@ -22,9 +24,9 @@ class FormatGuesserRequiredException extends \Exception implements ExceptionInte
     /**
      * Constructor
      * @param int        $code     Exception code
-     * @param \Exception $previous Previous exception
+     * @param \Throwable $previous Previous exception
      */
-    public function __construct($code = 0, ?\Exception $previous = null)
+    public function __construct(int $code = 0, ?\Throwable $previous = null)
     {
         parent::__construct('Format guesser required', $code, $previous);
     }

@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format\Simple;
 
 use Distill\Format\AbstractFormat;
@@ -30,7 +32,7 @@ class Bz2 extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public function getCompressionRatioLevel()
+    public function getCompressionRatioLevel(): int
     {
         return FormatInterface::RATIO_LEVEL_HIGH;
     }
@@ -38,7 +40,7 @@ class Bz2 extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public function getExtensions()
+    public function getExtensions(): array
     {
         return ['bz2', 'bz'];
     }
@@ -46,7 +48,7 @@ class Bz2 extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }
@@ -54,7 +56,7 @@ class Bz2 extends AbstractFormat
     /**
      * {@inheritdoc}
      */
-    public static function getSamples()
+    public static function getSamples(): array
     {
         return [
             self::SAMPLE_REGULAR => self::getSampleFullPath('file.bz2')

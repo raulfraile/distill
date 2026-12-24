@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format;
 
 class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \IteratorAggregate
@@ -17,7 +19,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
      * Ordered list of the formats composing the format chain.
      * @var FormatInterface[] $formats
      */
-    protected $formats;
+    protected array $formats;
 
     /**
      * Constructor.
@@ -31,7 +33,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function getChainFormats()
+    public function getChainFormats(): array
     {
         return $this->formats;
     }
@@ -47,15 +49,17 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function add(FormatInterface $format)
+    public function add(FormatInterface $format): static
     {
         $this->formats[] = $format;
+
+        return $this;
     }
 
     /**
      * {@inheritdoc}
      */
-    public function getCompressionRatioLevel()
+    public function getCompressionRatioLevel(): int
     {
         // highest ratio level from all formats
         $maxLevel = FormatInterface::RATIO_LEVEL_LOWEST;
@@ -110,7 +114,7 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function isEmpty()
+    public function isEmpty(): bool
     {
         return empty($this->formats);
     }

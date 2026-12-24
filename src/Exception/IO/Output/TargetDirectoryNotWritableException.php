@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception\IO\Output;
 
 use Distill\Exception\IO\Exception as IOException;
@@ -19,15 +21,15 @@ class TargetDirectoryNotWritableException extends IOException
      * Target directory.
      * @var string
      */
-    protected $target;
+    protected string $target;
 
     /**
      * Constructor.
      * @param string     $target   Target directory.
      * @param int        $code     Exception code.
-     * @param \Exception $previous Previous exception.
+     * @param \Throwable $previous Previous exception.
      */
-    public function __construct($target, $code = 0, ?\Exception $previous = null)
+    public function __construct(string $target, int $code = 0, ?\Throwable $previous = null)
     {
         $this->target = $target;
 
@@ -41,7 +43,7 @@ class TargetDirectoryNotWritableException extends IOException
      *
      * @return string
      */
-    public function getTarget()
+    public function getTarget(): string
     {
         return $this->target;
     }

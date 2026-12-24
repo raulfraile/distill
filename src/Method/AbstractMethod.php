@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method;
 
 use Distill\Format\FormatInterface;
@@ -23,11 +25,11 @@ abstract class AbstractMethod implements MethodInterface
     const OS_TYPE_WINDOWS = 4;
     const OS_TYPE_BSD = 5;
 
-    protected $supported = null;
+    protected ?bool $supported = null;
 
-    protected $osType = null;
+    protected ?int $osType = null;
 
-    protected function getOsType()
+    protected function getOsType(): int
     {
         if (null === $this->osType) {
             $this->osType = $this->guessType();
@@ -36,7 +38,7 @@ abstract class AbstractMethod implements MethodInterface
         return $this->osType;
     }
 
-    protected function isExitCodeSuccessful($code)
+    protected function isExitCodeSuccessful(int $code): bool
     {
         return 0 === $code;
     }
@@ -44,7 +46,7 @@ abstract class AbstractMethod implements MethodInterface
     /**
      * {@inheritdoc}
      */
-    public static function getName()
+    public static function getName(): string
     {
         $className = static::getClass();
         $className = str_replace('\\', '', $className);
@@ -59,7 +61,7 @@ abstract class AbstractMethod implements MethodInterface
      *
      * @return Filesystem
      */
-    protected function getFilesystem()
+    protected function getFilesystem(): Filesystem
     {
         return new Filesystem();
     }
@@ -69,7 +71,7 @@ abstract class AbstractMethod implements MethodInterface
      *
      * @return bool Returns TRUE when running on windows, FALSE otherwise
      */
-    protected function isWindows()
+    protected function isWindows(): bool
     {
         return defined('PHP_WINDOWS_VERSION_BUILD');
     }
@@ -79,7 +81,7 @@ abstract class AbstractMethod implements MethodInterface
      *
      * @return int
      */
-    protected function guessType()
+    protected function guessType(): int
     {
         $os = strtolower(PHP_OS);
         if (false !== strpos($os, 'cygwin')) {
@@ -101,12 +103,12 @@ abstract class AbstractMethod implements MethodInterface
     /**
      * {@inheritdoc}
      */
-    public static function getUncompressionSpeedLevel(?FormatInterface $format = null)
+    public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_MIDDLE;
     }
 
-    protected function checkSupport(FormatInterface $format)
+    protected function checkSupport(FormatInterface $format): void
     {
         if (!$this->isSupported()) {
             throw new Exception\Method\MethodNotSupportedException($this);

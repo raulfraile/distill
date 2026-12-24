@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Format\Simple;
 
 class Epub extends Zip
@@ -16,7 +18,7 @@ class Epub extends Zip
     /**
      * {@inheritdoc}
      */
-    public function getExtensions()
+    public function getExtensions(): array
     {
         return ['epub'];
     }
@@ -24,7 +26,7 @@ class Epub extends Zip
     /**
      * {@inheritdoc}
      */
-    public static function getClass()
+    public static function getClass(): string
     {
         return self::class;
     }

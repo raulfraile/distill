@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception\IO\Input;
 
 use Distill\Exception\IO\Exception as IOException;
@@ -19,15 +21,15 @@ class FileUnknownFormatException extends IOException
      * Filename.
      * @var string
      */
-    protected $filename;
+    protected string $filename;
 
     /**
      * Constructor
      * @param string     $filename Filename
      * @param int        $code     Exception code
-     * @param \Exception $previous Previous exception
+     * @param \Throwable $previous Previous exception
      */
-    public function __construct($filename, $code = 0, ?\Exception $previous = null)
+    public function __construct(string $filename, int $code = 0, ?\Throwable $previous = null)
     {
         $this->filename = $filename;
 
@@ -41,7 +43,7 @@ class FileUnknownFormatException extends IOException
      *
      * @return string Filename.
      */
-    public function getFilename()
+    public function getFilename(): string
     {
         return $this->filename;
     }

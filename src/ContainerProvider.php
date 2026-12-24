@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Extractor\Extractor;
@@ -22,13 +24,13 @@ class ContainerProvider implements ServiceProviderInterface
      * Available formats.
      * @var string[]
      */
-    protected $formats;
+    protected array $formats;
 
     /**
      * Available methods.
      * @var string[]
      */
-    protected $methods;
+    protected array $methods;
 
     /**
      * Constructor.
@@ -117,7 +119,7 @@ class ContainerProvider implements ServiceProviderInterface
     /**
      * {@inheritdoc}
      */
-    public function register(Container $container)
+    public function register(Container $container): void
     {
         $this->registerFormats($container);
         $this->registerMethods($container);
@@ -149,7 +151,7 @@ class ContainerProvider implements ServiceProviderInterface
      * Registers the formats.
      * @param Container $container Container
      */
-    protected function registerFormats(Container $container)
+    protected function registerFormats(Container $container): void
     {
         foreach ($this->formats as $formatClass) {
             $container['format.'.$formatClass::getName()] = $container->factory(function() use ($formatClass) {
@@ -162,7 +164,7 @@ class ContainerProvider implements ServiceProviderInterface
      * Register the uncompression methods.
      * @param Container $container
      */
-    protected function registerMethods(Container $container)
+    protected function registerMethods(Container $container): void
     {
         $orderedMethods = [];
 
@@ -194,7 +196,7 @@ class ContainerProvider implements ServiceProviderInterface
         $container['method.__ordered'] = $orderedMethods;
     }
 
-    protected function registerStrategies(Container $container)
+    protected function registerStrategies(Container $container): void
     {
         $container['strategy.'.Strategy\MinimumSize::getName()] = $container->factory(function() {
             return new Strategy\MinimumSize();
@@ -207,7 +209,7 @@ class ContainerProvider implements ServiceProviderInterface
         });
     }
 
-    protected function getFormatsFromContainer(Container $container)
+    protected function getFormatsFromContainer(Container $container): array
     {
         $formats = [];
         foreach ($container->keys() as $key) {
@@ -219,7 +221,7 @@ class ContainerProvider implements ServiceProviderInterface
         return $formats;
     }
 
-    protected function getMethodsFromContainer(Container $container)
+    protected function getMethodsFromContainer(Container $container): array
     {
         $methods = [];
         foreach ($container['method.__ordered'] as $key) {

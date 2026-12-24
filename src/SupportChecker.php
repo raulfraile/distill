@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Format\ComposedFormatInterface;
@@ -22,19 +24,19 @@ class SupportChecker implements SupportCheckerInterface
      * Available methods.
      * @var MethodInterface[] $methods
      */
-    protected $methods;
+    protected array $methods;
 
     /**
      * Available formats.
      * @var FormatInterface[]
      */
-    protected $formats;
+    protected array $formats;
 
     /**
      * List of format classes.
      * @var string[]
      */
-    protected $formatsMap;
+    protected array $formatsMap;
 
     /**
      * Constructor.
@@ -55,7 +57,7 @@ class SupportChecker implements SupportCheckerInterface
     /**
      * {@inheritdoc}
      */
-    public function isFormatSupported(FormatInterface $format)
+    public function isFormatSupported(FormatInterface $format): bool
     {
         if (false === in_array(get_class($format), $this->formatsMap)) {
             return false;
@@ -86,7 +88,7 @@ class SupportChecker implements SupportCheckerInterface
     /**
      * {@inheritdoc}
      */
-    public function isFormatChainSupported(FormatChainInterface $formatChain)
+    public function isFormatChainSupported(FormatChainInterface $formatChain): bool
     {
         if ($formatChain->isEmpty()) {
             return false;
@@ -104,7 +106,7 @@ class SupportChecker implements SupportCheckerInterface
     /**
      * {@inheritdoc}
      */
-    public function getUnsupportedFormatsFromChain(FormatChainInterface $formatChain)
+    public function getUnsupportedFormatsFromChain(FormatChainInterface $formatChain): array
     {
         $formats = [];
 

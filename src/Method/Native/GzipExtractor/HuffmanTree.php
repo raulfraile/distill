@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Native\GzipExtractor;
 
 class HuffmanTree
@@ -17,28 +19,19 @@ class HuffmanTree
      * Length of the longest code.
      * @var int
      */
-    protected $maxLength;
+    protected int $maxLength = 0;
 
     /**
      * Length of the shortest code.
      * @var int
      */
-    protected $minLength;
+    protected int $minLength = 0;
 
     /**
      * Values.
      * @var array
      */
-    protected $values;
-
-    /**
-     * Constructor.
-     */
-    public function __construct()
-    {
-        $this->minLength = null;
-        $this->maxLength = null;
-    }
+    protected array $values = [];
 
     /**
      * Builds the Huffman tree from code lengths.
@@ -48,7 +41,7 @@ class HuffmanTree
      *
      * @return HuffmanTree
      */
-    public static function createFromLengths(array $lengths)
+    public static function createFromLengths(array $lengths): self
     {
         ksort($lengths);
 
@@ -113,9 +106,9 @@ class HuffmanTree
      * Decodes a value.
      * @param string $value Value to be decoded.
      *
-     * @return bool|int If it exists, decoded value, FALSE otherwise.
+     * @return int|false If it exists, decoded value, FALSE otherwise.
      */
-    public function decode($value)
+    public function decode(string $value): int|false
     {
         if (false === array_key_exists($value, $this->values)) {
             return false;
@@ -128,9 +121,9 @@ class HuffmanTree
      * Finds the next symbol that can be decoded by the tree and returns its value.
      * @param BitReader $bitReader Bit reader.
      *
-     * @return bool|int The decoded value, FALSE if no value could be decoded.
+     * @return int|false The decoded value, FALSE if no value could be decoded.
      */
-    public function findNextSymbol(BitReader $bitReader)
+    public function findNextSymbol(BitReader $bitReader): int|false
     {
         // initialize with minimum bits
         $bits = strrev($bitReader->readBitStream($this->minLength));
@@ -153,7 +146,7 @@ class HuffmanTree
      *
      * @return int Max length.
      */
-    public function getMaxLength()
+    public function getMaxLength(): int
     {
         return $this->maxLength;
     }
@@ -162,9 +155,9 @@ class HuffmanTree
      * Sets the length of longest code.
      * @param int $maxLength Max length.
      *
-     * @return HuffmanTree
+     * @return $this
      */
-    public function setMaxLength($maxLength)
+    public function setMaxLength(int $maxLength): static
     {
         $this->maxLength = $maxLength;
 
@@ -176,7 +169,7 @@ class HuffmanTree
      *
      * @return int Min length.
      */
-    public function getMinLength()
+    public function getMinLength(): int
     {
         return $this->minLength;
     }
@@ -185,9 +178,9 @@ class HuffmanTree
      * Sets the length of the shortest code.
      * @param int $minLength Min length.
      *
-     * @return HuffmanTree
+     * @return $this
      */
-    public function setMinLength($minLength)
+    public function setMinLength(int $minLength): static
     {
         $this->minLength = $minLength;
 
@@ -199,7 +192,7 @@ class HuffmanTree
      *
      * @return array Values.
      */
-    public function getValues()
+    public function getValues(): array
     {
         return $this->values;
     }
@@ -208,9 +201,9 @@ class HuffmanTree
      * Sets the values.
      * @param array $values Values.
      *
-     * @return HuffmanTree
+     * @return $this
      */
-    public function setValues($values)
+    public function setValues(array $values): static
     {
         $this->values = $values;
 

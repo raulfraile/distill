@@ -9,73 +9,49 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill;
 
 use Distill\Exception\IO\Output\TargetDirectoryNotWritableException;
-use Distill\Extractor\ExtractorInterface;
 use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 use Distill\Extractor\Util\Filesystem;
 use Symfony\Component\Filesystem\Filesystem as SfFilesystem;
-use Distill\Strategy\StrategyInterface;
 use Pimple\Container;
 
 class Distill
 {
     /**
-     * Compressed file extractor.
-     * @var ExtractorInterface Extractor
-     */
-    protected $extractor;
-
-    /**
-     * Strategy.
-     * @var StrategyInterface
-     */
-    protected $strategy;
-
-    /**
-     * Format guesser.
-     * @var FormatGuesserInterface
-     */
-    protected $formatGuesser;
-
-    /**
-     * Files.
-     * @var FileInterface[]
-     */
-    protected $files;
-
-    /**
      * Container.
      * @var Container
      */
-    protected $container;
+    protected Container $container;
 
     /**
      * Whether or not the container has been initialized.
      * @var bool
      */
-    protected $initialized;
+    protected bool $initialized;
 
     /**
      * Disabled methods.
      * @var string[]
      */
-    protected $disabledMethods;
+    protected array $disabledMethods;
 
     /**
      * Disabled formats.
      * @var string[]
      */
-    protected $disabledFormats;
+    protected array $disabledFormats;
 
     /**
      * Filesystem object to perform fs operations.
      * @var Filesystem
      */
-    protected $filesystem;
+    protected Filesystem $filesystem;
 
     /**
      * Constructor.
@@ -94,7 +70,7 @@ class Distill
     /**
      * Initialize the DIC.
      */
-    protected function initialize()
+    protected function initialize(): void
     {
         $this->container = new Container();
 
@@ -107,7 +83,7 @@ class Distill
     /**
      * Initialize the DIC if it has not been initialized already.
      */
-    protected function initializeIfNotInitialized()
+    protected function initializeIfNotInitialized(): void
     {
         if (false === $this->initialized) {
             $this->initialize();
@@ -129,7 +105,7 @@ class Distill
      *
      * @return bool
      */
-    public function extract($source, $target, ?FormatInterface $format = null)
+    public function extract(string $source, string $target, ?FormatInterface $format = null): bool
     {
         $this->initializeIfNotInitialized();
 
@@ -183,12 +159,12 @@ class Distill
      *
      * @return bool
      */
-    public function extractWithoutRootDirectory($file, $path, ?FormatInterface $format = null)
+    public function extractWithoutRootDirectory(string $file, string $path, ?FormatInterface $format = null): bool
     {
         $this->initializeIfNotInitialized();
 
         // extract to a temporary place
-        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid(time()).DIRECTORY_SEPARATOR;
+        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid((string) time()).DIRECTORY_SEPARATOR;
         $this->extract($file, $tempDirectory, $format);
 
         // move directory
@@ -215,7 +191,7 @@ class Distill
             $iterator->next();
         }
 
-        if (false === $hasSingleRootDirectory) {
+        if (false === $hasSingleRootDirectory || null === $singleRootDirectoryName) {
             // it is not a compressed file with a single directory
             $this->filesystem->remove($tempDirectory);
 
@@ -250,7 +226,7 @@ class Distill
      *
      * @return Chooser
      */
-    public function getChooser()
+    public function getChooser(): Chooser
     {
         $this->initializeIfNotInitialized();
 
@@ -263,7 +239,7 @@ class Distill
      *
      * @return boolean
      */
-    public function isFormatSupported(FormatInterface $format)
+    public function isFormatSupported(FormatInterface $format): bool
     {
         $this->initializeIfNotInitialized();
 
@@ -276,7 +252,7 @@ class Distill
      *
      * @return boolean Returns TRUE If the chain is supported, FALSE otherwise.
      */
-    protected function isFormatChainSupported(FormatChainInterface $formatChain)
+    protected function isFormatChainSupported(FormatChainInterface $formatChain): bool
     {
         $this->initializeIfNotInitialized();
 
@@ -287,9 +263,9 @@ class Distill
      * Disables a method.
      * @param string $methodName Method name (e.g. Method\Command\Unzip::getName()).
      *
-     * @return Distill
+     * @return $this
      */
-    public function disableMethod($methodName)
+    public function disableMethod(string $methodName): static
     {
         $this->disabledMethods[] = $methodName;
         $this->initialized = false;
@@ -300,9 +276,9 @@ class Distill
     /**
      * Disables a format.
      * @param  string  $formatName Format name (e.g. Format\Zip::getName()).
-     * @return Distill
+     * @return $this
      */
-    public function disableFormat($formatName)
+    public function disableFormat(string $formatName): static
     {
         $this->disabledFormats[] = $formatName;
         $this->initialized = false;
@@ -315,7 +291,7 @@ class Distill
      *
      * @return SupportCheckerInterface
      */
-    public function getSupportChecker()
+    public function getSupportChecker(): SupportCheckerInterface
     {
         $this->initializeIfNotInitialized();
 

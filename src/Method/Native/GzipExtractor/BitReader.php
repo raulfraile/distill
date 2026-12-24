@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Method\Native\GzipExtractor;
 
 class BitReader
@@ -17,13 +19,13 @@ class BitReader
      * Current byte.
      * @var int
      */
-    protected $currentByte;
+    protected ?int $currentByte;
 
     /**
      * Position of the current bit in the byte.
      * @var int
      */
-    protected $currentBitPosition;
+    protected int $currentBitPosition;
 
     /**
      * File handler.
@@ -48,9 +50,9 @@ class BitReader
      *
      * @return int Bits.
      */
-    public function read($bits)
+    public function read(int $bits): int
     {
-        return bindec($this->readBitStream($bits));
+        return (int) bindec($this->readBitStream($bits));
     }
 
     /**
@@ -59,13 +61,13 @@ class BitReader
      *
      * @return string Bits.
      */
-    public function readBitStream($bits)
+    public function readBitStream(int $bits): string
     {
         $this->readByteIfNeeded();
 
         $result = '';
         for ($i = 0; $i < $bits; $i++) {
-            $mask = pow(2, $this->currentBitPosition);
+            $mask = 1 << $this->currentBitPosition;
             $result = ((($this->currentByte & $mask) === $mask) ? '1' : '0').$result;
 
             $this->currentBitPosition++;
@@ -80,7 +82,7 @@ class BitReader
     /**
      * Reads a new byte if needed.
      */
-    protected function readByteIfNeeded()
+    protected function readByteIfNeeded(): void
     {
         if ($this->checkIfNeedsToReadByte()) {
             $this->readByte();
@@ -92,7 +94,7 @@ class BitReader
      *
      * @return bool Returns TRUE if a new byte must be read, FALSE otherwise.
      */
-    protected function checkIfNeedsToReadByte()
+    protected function checkIfNeedsToReadByte(): bool
     {
         return null === $this->currentByte || $this->currentBitPosition > 7;
     }
@@ -100,18 +102,16 @@ class BitReader
     /**
      * Reads a byte from the file.
      *
-     * @return bool
+     * @throws \UnexpectedValueException When there are no more bytes to read.
      */
-    protected function readByte()
+    protected function readByte(): void
     {
-        if (feof($this->fileHandler)) {
-            return false;
+        $byte = fread($this->fileHandler, 1);
+        if (false === $byte || '' === $byte) {
+            throw new \UnexpectedValueException('Unexpected end of file');
         }
 
-        $data = unpack('C1byte', fread($this->fileHandler, 1));
-        $this->currentByte = $data['byte'];
+        $this->currentByte = ord($byte);
         $this->currentBitPosition = 0;
-
-        return true;
     }
 }

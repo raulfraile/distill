@@ -9,6 +9,8 @@
  * file that was distributed with this source code.
  */
 
+declare(strict_types=1);
+
 namespace Distill\Exception\Method;
 
 use Distill\Format\FormatInterface;
@@ -20,22 +22,22 @@ class FormatNotSupportedInMethodException extends Exception
      * Method.
      * @var MethodInterface
      */
-    protected $method;
+    protected MethodInterface $method;
 
     /**
      * Format.
      * @var FormatInterface
      */
-    protected $format;
+    protected FormatInterface $format;
 
     /**
      * Constructor.
      * @param MethodInterface $method   Method
      * @param FormatInterface $format   Format
      * @param int             $code     Exception code
-     * @param \Exception      $previous Previous exception
+     * @param \Throwable      $previous Previous exception
      */
-    public function __construct(MethodInterface $method, FormatInterface $format, $code = 0, ?\Exception $previous = null)
+    public function __construct(MethodInterface $method, FormatInterface $format, int $code = 0, ?\Throwable $previous = null)
     {
         $this->method = $method;
         $this->format = $format;
@@ -48,7 +50,7 @@ class FormatNotSupportedInMethodException extends Exception
     /**
      * @return FormatInterface
      */
-    public function getFormat()
+    public function getFormat(): FormatInterface
     {
         return $this->format;
     }
@@ -56,7 +58,7 @@ class FormatNotSupportedInMethodException extends Exception
     /**
      * @return MethodInterface
      */
-    public function getMethod()
+    public function getMethod(): MethodInterface
     {
         return $this->method;
     }
