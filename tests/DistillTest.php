@@ -13,6 +13,7 @@ use Distill\Method\Command\Unshar;
 use Distill\Method\Command\X7Zip;
 use Distill\Method\Extension\Pear\ArchiveTar;
 use Distill\Method\Extension\PharData;
+use Distill\Method\Native\TarExtractor;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class DistillTest extends TestCase
@@ -625,5 +626,84 @@ class DistillTest extends TestCase
         }
 
         $this->assertUncompressed($this->getTemporaryPath().'/target', 'file_ok.ar');
+    }
+
+    #[DataProvider('detectedFilesProvider')]
+    public function testFormatIsDetectedFromTheContents(string $extension, string $name, FormatInterface $format, bool $isSingleFile = false)
+    {
+        if (!$this->distill->isFormatSupported($format)) {
+            $this->markTestSkipped($extension.' files are not supported');
+        }
+
+        $file = $this->createFile($name, file_get_contents($this->filesPath.'file_ok.'.$extension));
+        $target = $this->getTemporaryPath().'/target';
+
+        $this->assertTrue($this->distill->extract($file, $target));
+        $this->assertUncompressed($target, 'file_ok.'.$extension, $isSingleFile);
+        $this->assertSame([], glob($target.'/.distill-*'));
+        $this->assertFileExists($file);
+    }
+
+    public static function detectedFilesProvider(): array
+    {
+        return [
+            'zip without extension' => ['zip', 'upload', new Format\Simple\Zip()],
+            'zip with unknown extension' => ['zip', 'data.bak', new Format\Simple\Zip()],
+            'zip as rar' => ['zip', 'data.rar', new Format\Simple\Zip()],
+            '7z as zip' => ['7z', 'data.zip', new Format\Simple\X7z()],
+            'tar without extension' => ['tar', 'upload', new Format\Simple\Tar()],
+            'tar as tar.gz' => ['tar', 'data.tar.gz', new Format\Simple\Tar()],
+            'tar.gz without extension' => ['tar.gz', 'upload', new Format\Simple\Gz()],
+            'tar.bz2 as zip' => ['tar.bz2', 'data.zip', new Format\Simple\Bz2()],
+            'tar.xz without extension' => ['tar.xz', 'upload', new Format\Simple\Xz()],
+            'tar.zst as pkg' => ['tar.zst', 'data.pkg', new Format\Simple\Zst()],
+            'xz without extension' => ['xz', 'upload', new Format\Simple\Xz(), true],
+            'zst with spaces' => ['zst', 'my upload', new Format\Simple\Zst(), true],
+        ];
+    }
+
+    public function testDetectedCompressedFilesKeepTheirName()
+    {
+        if (!$this->distill->isFormatSupported(new Format\Simple\Xz())) {
+            $this->markTestSkipped('xz files are not supported');
+        }
+
+        $file = $this->createFile('notes.txt', file_get_contents($this->filesPath.'file_ok.xz'));
+        $this->distill->extract($file, $this->getTemporaryPath().'/target');
+
+        $this->assertSame(['.', '..', 'notes.txt'], scandir($this->getTemporaryPath().'/target'));
+    }
+
+    public function testDetectedFilesCanBeExtractedByExtensions()
+    {
+        foreach ([GnuTar::getName(), TarExtractor::getName(), ArchiveTar::getName(), X7Zip::getName()] as $method) {
+            $this->distill->disableMethod($method);
+        }
+
+        $file = $this->createFile('upload', file_get_contents($this->filesPath.'file_ok.tar'));
+
+        $this->assertTrue($this->distill->extract($file, $this->getTemporaryPath().'/target'));
+        $this->assertUncompressed($this->getTemporaryPath().'/target', 'file_ok.tar');
+    }
+
+    public function testDisabledFormatsAreNotExtractedWithAnotherExtension()
+    {
+        $this->distill->disableFormat(Format\Simple\Zip::getName());
+        $file = $this->createFile('data.rar', file_get_contents($this->filesPath.'file_ok.zip'));
+
+        $this->expectException(Exception\IO\Input\FileFormatNotSupportedException::class);
+        $this->distill->extract($file, $this->getTemporaryPath().'/target');
+    }
+
+    public function testCorruptedDetectedFilesAreReportedWithTheOriginalName()
+    {
+        $file = $this->createFile('upload', substr(file_get_contents($this->filesPath.'file_ok.tar.gz'), 0, 100));
+
+        try {
+            $this->distill->extract($file, $this->getTemporaryPath().'/target');
+            $this->fail('The file should not be valid');
+        } catch (Exception\IO\Input\FileCorruptedException $e) {
+            $this->assertSame($file, $e->getFilename());
+        }
     }
 }

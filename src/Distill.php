@@ -118,12 +118,9 @@ class Distill
             throw new Exception\IO\Output\TargetDirectoryNotWritableException($target);
         }
 
+        $isDetected = false;
         if (null === $format) {
-            $formatChain = $this->container->createFormatGuesser()->guess($source);
-
-            if ($formatChain->isEmpty()) {
-                throw new Exception\IO\Input\FileUnknownFormatException($source);
-            }
+            [$formatChain, $isDetected] = $this->guessFormatChain($source);
         } else {
             $formatChain = new FormatChain([$format]);
         }
@@ -133,7 +130,38 @@ class Distill
             throw new Exception\IO\Input\FileFormatNotSupportedException($source, $unsupportedFormats[0]);
         }
 
-        return $this->container->createExtractor()->extract($source, $target, $formatChain);
+        $extractor = $this->container->createExtractor();
+
+        return $isDetected
+            ? $extractor->extractDetected($source, $target, $formatChain->getChainFormats()[0])
+            : $extractor->extract($source, $target, $formatChain);
+    }
+
+    /**
+     * Guesses the format from the extension, or from the contents if the extension is unknown or wrong.
+     * @param string $source Compressed file.
+     *
+     * @throws Exception\IO\Input\FileUnknownFormatException
+     *
+     * @return array Format chain, and whether it was detected from the contents.
+     */
+    protected function guessFormatChain(string $source): array
+    {
+        $detector = new SignatureDetector();
+        $detected = $detector->detect($source);
+
+        try {
+            $formatChain = $this->container->createFormatGuesser()->guess($source);
+            if (null === $detected || !$detector->isContradiction($formatChain->getChainFormats()[0], $detected)) {
+                return [$formatChain, false];
+            }
+        } catch (Exception\IO\Input\FileUnknownFormatException $e) {
+            if (null === $detected) {
+                throw $e;
+            }
+        }
+
+        return [new FormatChain([$detected]), true];
     }
 
     /**

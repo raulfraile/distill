@@ -68,6 +68,9 @@ Distill uses the first available option for each format, starting with the faste
 
 * Compressed `tar` files are extracted in two steps when there is no option for the whole format. For example, `tar.zst`
   files only need `zstd`.
+* The format comes from the extension. If it is missing, unknown or contradicts the contents of the file, the format is
+  detected from its first bytes. `shar` and `exe` files are never detected, and neither are formats without a clear
+  signature, such as `lzma`, `dmg` or `img`.
 * `7z` does not support every format in all its versions: Distill checks what the installed one can read.
 * The files inside `exe` files are extracted if they are self-extracting archives or installers. For any other program,
   its internal sections are extracted.

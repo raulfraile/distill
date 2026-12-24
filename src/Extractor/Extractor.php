@@ -17,9 +17,18 @@ use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\FileFormatNotSupportedException;
 use Distill\Extractor\Util\Filesystem;
 use Distill\Format\ComposedFormatInterface;
+use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
+use Distill\Format\Simple\Bz2;
+use Distill\Format\Simple\Gz;
+use Distill\Format\Simple\Lz;
+use Distill\Format\Simple\Tar;
+use Distill\Format\Simple\Xz;
+use Distill\Format\Simple\Z;
+use Distill\Format\Simple\Zst;
 use Distill\Method\MethodInterface;
+use Distill\SignatureDetector;
 use Distill\SupportCheckerInterface;
 
 class Extractor implements ExtractorInterface
@@ -101,6 +110,75 @@ class Extractor implements ExtractorInterface
             // it may be a temporary file, unknown for the user
             throw new FileCorruptedException($source, $e->getSeverity(), 0, $e);
         }
+    }
+
+    /**
+     * Extracts a file whose format was detected from its contents. If it is a compressed tar file, its files
+     * are extracted.
+     * @param string          $source Source file.
+     * @param string          $target Target directory.
+     * @param FormatInterface $format Detected format.
+     *
+     * @throws FileCorruptedException
+     * @throws FileFormatNotSupportedException
+     *
+     * @return bool
+     */
+    public function extractDetected(string $source, string $target, FormatInterface $format): bool
+    {
+        $source = $this->getAbsolutePath($source);
+        $target = $this->getAbsolutePath($target);
+        $tempDirectory = $target.DIRECTORY_SEPARATOR.uniqid('.distill-', true);
+
+        try {
+            // many commands and extensions need the right extension
+            $this->filesystem->mkdir($tempDirectory);
+            $link = $tempDirectory.DIRECTORY_SEPARATOR.basename($source).'.'.$format->getExtensions()[0];
+            if (!@symlink($source, $link)) {
+                $this->filesystem->copy($source, $link);
+            }
+
+            if (!$this->isCompressor($format)) {
+                return $this->extract($link, $target, new FormatChain([$format]));
+            }
+
+            $outputDirectory = $tempDirectory.DIRECTORY_SEPARATOR.'output';
+            if (!$this->extract($link, $outputDirectory, new FormatChain([$format]))) {
+                return false;
+            }
+
+            $file = $this->findExtractedFile($outputDirectory) ?? throw new FileCorruptedException($source);
+            if ((new SignatureDetector())->detect($file) instanceof Tar) {
+                $this->filesystem->rename($file, $tempDirectory.DIRECTORY_SEPARATOR.'data.tar');
+
+                return $this->extract($tempDirectory.DIRECTORY_SEPARATOR.'data.tar', $target, new FormatChain([new Tar()]));
+            }
+
+            $this->filesystem->rename($file, $target.DIRECTORY_SEPARATOR.basename($file));
+
+            return true;
+        } catch (FileCorruptedException $e) {
+            throw new FileCorruptedException($source, $e->getSeverity(), 0, $e);
+        } finally {
+            $this->filesystem->remove($tempDirectory);
+        }
+    }
+
+    /**
+     * Checks whether a format compresses a single file.
+     * @param FormatInterface $format Format.
+     *
+     * @return bool
+     */
+    protected function isCompressor(FormatInterface $format): bool
+    {
+        foreach ([Bz2::class, Gz::class, Lz::class, Xz::class, Z::class, Zst::class] as $class) {
+            if ($format instanceof $class) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

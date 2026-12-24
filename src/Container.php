@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Distill;
 
 use Distill\Extractor\Extractor;
-use Distill\Extractor\ExtractorInterface;
 use Distill\Format\FormatInterface;
 use Distill\Method\MethodInterface;
 use Distill\Strategy\MinimumSize;
@@ -184,9 +183,9 @@ class Container
     /**
      * Creates an extractor.
      *
-     * @return ExtractorInterface
+     * @return Extractor
      */
-    public function createExtractor(): ExtractorInterface
+    public function createExtractor(): Extractor
     {
         return new Extractor($this->methods, $this->supportChecker);
     }
