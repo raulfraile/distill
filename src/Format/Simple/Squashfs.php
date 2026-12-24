@@ -16,14 +16,19 @@ namespace Distill\Format\Simple;
 use Distill\Format\AbstractFormat;
 use Distill\Format\FormatInterface;
 
-class Arc extends AbstractFormat
+/**
+ * A SquashFS filesystem image.
+ *
+ * @author Raul Fraile <raulfraile@gmail.com>
+ */
+class Squashfs extends AbstractFormat
 {
     /**
      * {@inheritdoc}
      */
     public function getCompressionRatioLevel(): int
     {
-        return FormatInterface::RATIO_LEVEL_MIDDLE;
+        return FormatInterface::RATIO_LEVEL_HIGH;
     }
 
     /**
@@ -31,7 +36,7 @@ class Arc extends AbstractFormat
      */
     public function getExtensions(): array
     {
-        return ['arc'];
+        return ['squashfs', 'sqfs', 'snap'];
     }
 
     /**

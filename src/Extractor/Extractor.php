@@ -16,6 +16,7 @@ namespace Distill\Extractor;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\FileFormatNotSupportedException;
 use Distill\Extractor\Util\Filesystem;
+use Distill\Format\ComposedFormatInterface;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 use Distill\Method\MethodInterface;
@@ -69,6 +70,11 @@ class Extractor implements ExtractorInterface
             }
         }
 
+        if (false === $success && $format instanceof ComposedFormatInterface) {
+            // there is no method for the whole format, but there may be for each part
+            $success = $this->extractChain($source, $target, $format->getComposedFormats());
+        }
+
         return $success;
     }
 
@@ -84,40 +90,82 @@ class Extractor implements ExtractorInterface
             }
         }
 
-        $success = true;
-        $lastFile = $source;
+        try {
+            // some commands run in the target directory, so relative paths cannot be used
+            return $this->extractChain($this->getAbsolutePath($source), $this->getAbsolutePath($target), $chainFormats);
+        } catch (FileCorruptedException $e) {
+            if ($source === $e->getFilename()) {
+                throw $e;
+            }
+
+            // it may be a temporary file, unknown for the user
+            throw new FileCorruptedException($source, $e->getSeverity(), 0, $e);
+        }
+    }
+
+    /**
+     * Extracts a file compressed several times.
+     * @param string            $source  Source file.
+     * @param string            $target  Target directory.
+     * @param FormatInterface[] $formats Formats, starting from the outermost.
+     *
+     * @return bool
+     */
+    protected function extractChain(string $source, string $target, array $formats): bool
+    {
+        $lastFormat = array_pop($formats);
         $tempDirectories = [];
-        for ($i = 0, $formatsCount = count($chainFormats); $i<$formatsCount && true === $success; $i++) {
-            if (($i+1) === $formatsCount) {
-                // last
-                $success = $this->extractFormat($lastFile, $target, $chainFormats[$i]);
-            } else {
-                $tempDirectory = $target.DIRECTORY_SEPARATOR.'step_'.$i;
+
+        try {
+            foreach ($formats as $format) {
+                $tempDirectory = $target.DIRECTORY_SEPARATOR.uniqid('.distill-', true);
                 $tempDirectories[] = $tempDirectory;
-                $success = $this->extractFormat($lastFile, $tempDirectory, $chainFormats[$i]);
 
-                // look for the uncompressed file
-                $iterator = new \FilesystemIterator($tempDirectory, \FilesystemIterator::SKIP_DOTS);
-                $extractedFile = null;
-                while ($iterator->valid()) {
-                    $extractedFile = $iterator->current();
-
-                    $iterator->next();
+                if (false === $this->extractFormat($source, $tempDirectory, $format)) {
+                    return false;
                 }
 
-                if (null === $extractedFile) {
-                    throw new FileCorruptedException($lastFile);
-                }
+                $source = $this->findExtractedFile($tempDirectory) ?? throw new FileCorruptedException($source);
+            }
 
-                $lastFile = $extractedFile->getRealPath();
+            return $this->extractFormat($source, $target, $lastFormat);
+        } finally {
+            foreach ($tempDirectories as $directory) {
+                $this->filesystem->remove($directory);
+            }
+        }
+    }
+
+    /**
+     * Finds the file extracted to a temporary directory.
+     * @param string $directory Directory.
+     *
+     * @return string|null
+     */
+    protected function findExtractedFile(string $directory): ?string
+    {
+        foreach (new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS) as $file) {
+            // a link could point to any file of the system
+            if ($file->isFile() && !$file->isLink()) {
+                return $file->getPathname();
             }
         }
 
-        // clean temp directories
-        foreach ($tempDirectories as $directory) {
-            $this->filesystem->remove($directory);
+        return null;
+    }
+
+    /**
+     * Gets the absolute path of a file, without resolving links as the name may be needed.
+     * @param string $path Path.
+     *
+     * @return string
+     */
+    protected function getAbsolutePath(string $path): string
+    {
+        if (preg_match('#^([a-z]:)?[/\\\\]|^[a-z][a-z0-9.+-]*://#i', $path) || false === $directory = getcwd()) {
+            return $path;
         }
 
-        return $success;
+        return $directory.DIRECTORY_SEPARATOR.$path;
     }
 }

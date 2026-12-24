@@ -16,14 +16,19 @@ namespace Distill\Format\Simple;
 use Distill\Format\AbstractFormat;
 use Distill\Format\FormatInterface;
 
-class Ace extends AbstractFormat
+/**
+ * A Virtual PC disk image.
+ *
+ * @author Raul Fraile <raulfraile@gmail.com>
+ */
+class Vhd extends AbstractFormat
 {
     /**
      * {@inheritdoc}
      */
     public function getCompressionRatioLevel(): int
     {
-        return FormatInterface::RATIO_LEVEL_MIDDLE;
+        return FormatInterface::RATIO_LEVEL_LOWEST;
     }
 
     /**
@@ -31,7 +36,7 @@ class Ace extends AbstractFormat
      */
     public function getExtensions(): array
     {
-        return ['ace'];
+        return ['vhd'];
     }
 
     /**
