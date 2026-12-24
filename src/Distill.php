@@ -89,6 +89,7 @@ class Distill
      * @param string                 $target Destination path
      * @param Format\FormatInterface $format
      *
+     * @throws Exception\IO\Input\ChecksumException
      * @throws Exception\IO\Input\FileEmptyException
      * @throws Exception\IO\Input\FileFormatNotSupportedException
      * @throws Exception\IO\Input\FileNotFoundException
@@ -107,6 +108,7 @@ class Distill
         ?FormatInterface $format = null,
         ?ExtractOptions $options = null
     ): bool {
+        $this->checkChecksum($source, $options);
         [$formatChain, $isDetected] = $this->getFormatChain($source, $format);
 
         if (true === file_exists($target) && false === is_writable($target)) {
@@ -130,6 +132,7 @@ class Distill
      * @param ExtractOptions|null  $options Options.
      *
      * @throws Exception\IO\Input\FileCorruptedException
+     * @throws Exception\IO\Input\ChecksumException
      * @throws Exception\IO\Input\FileEmptyException
      * @throws Exception\IO\Input\FileFormatNotSupportedException
      * @throws Exception\IO\Input\FileNotFoundException
@@ -143,9 +146,36 @@ class Distill
      */
     public function listEntries(string $source, ?FormatInterface $format = null, ?ExtractOptions $options = null): array
     {
+        $this->checkChecksum($source, $options);
         [$formatChain, $isDetected] = $this->getFormatChain($source, $format);
 
         return $this->container->createExtractor()->listEntries($source, $formatChain, $isDetected, $options);
+    }
+
+    /**
+     * Checks that a file is the expected one. This is done before reading its contents for anything else.
+     * @param string              $source  Compressed file.
+     * @param ExtractOptions|null $options Options.
+     *
+     * @throws Exception\IO\Input\ChecksumException
+     * @throws Exception\IO\Input\FileNotReadableException
+     */
+    private function checkChecksum(string $source, ?ExtractOptions $options): void
+    {
+        // if the file cannot be read, there is a specific exception later
+        if (null === $options?->sha256 || !is_file($source) || !is_readable($source)) {
+            return;
+        }
+
+        $checksum = hash_file('sha256', $source);
+        if (false === $checksum) {
+            throw new Exception\IO\Input\FileNotReadableException($source);
+        }
+
+        $expected = strtolower($options->sha256);
+        if (!hash_equals($expected, $checksum)) {
+            throw new Exception\IO\Input\ChecksumException($source, $expected, $checksum);
+        }
     }
 
     /**
@@ -220,6 +250,7 @@ class Distill
      * @param string                 $path   Destination path.
      * @param Format\FormatInterface $format Format.
      *
+     * @throws Exception\IO\Input\ChecksumException
      * @throws Exception\IO\Input\FileEmptyException
      * @throws Exception\IO\Input\FileFormatNotSupportedException
      * @throws Exception\IO\Input\FileNotFoundException
