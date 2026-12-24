@@ -5,7 +5,7 @@
 ### Requirements
 
 * PHP 8.2 or higher. HHVM is no longer supported.
-* The Symfony components are no longer needed. If your code uses them, require them in your own project.
+* Distill has no dependencies. If your code uses Pimple or the Symfony components, require them in your own project.
 
 ### Code using Distill
 
@@ -15,14 +15,14 @@ Class names, method names and constants have not changed, so most code will keep
 * The native gzip extractor throws a `FileCorruptedException` for any corrupt or truncated file.
 * Gzip files without a stored name are extracted using the archive name without its `.gz` extension.
 * Paths in the name stored in gzip files are ignored: only the last component is used.
-
 * **Shar files are not extracted by default.** They are shell scripts, and extracting them runs whatever they
   contain. To extract files that you trust:
 
   ```php
   $distill->enableMethod(\Distill\Method\Command\Unshar::getName());
   ```
-* The native tar extractor rejects files with members outside the target directory.
+* The native tar extractor rejects files with members outside the target directory, truncated files, and sparse or
+  multi-volume files, which it cannot extract.
 
 ### Custom formats, methods and strategies
 
@@ -45,4 +45,6 @@ Other changes that can affect them:
 * `AbstractMethod::isHhvm()` has been removed.
 * `AbstractMethod::getFilesystem()` returns `Distill\Extractor\Util\Filesystem`, instead of the Symfony class.
 * `Distill\Extractor\Util\ProcessExecutor` has been removed.
+* `Distill\ContainerProvider` has been replaced by `Distill\Container`, and Distill's `$container` property is an
+  object of that class instead of a Pimple container.
 * The unused `$extractor`, `$strategy`, `$formatGuesser` and `$files` properties of `Distill` have been removed.

@@ -18,7 +18,6 @@ use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 use Distill\Extractor\Util\Filesystem;
-use Pimple\Container;
 
 class Distill
 {
@@ -66,15 +65,11 @@ class Distill
     }
 
     /**
-     * Initialize the DIC.
+     * Initializes the container.
      */
     protected function initialize(): void
     {
-        $this->container = new Container();
-
-        $containerProvider = new ContainerProvider($this->disabledMethods, $this->disabledFormats);
-        $this->container->register($containerProvider);
-
+        $this->container = new Container($this->disabledMethods, $this->disabledFormats);
         $this->initialized = true;
     }
 
@@ -124,9 +119,9 @@ class Distill
         }
 
         if (null === $format) {
-            $formatChain = $this->container['format_guesser']->guess($source);
+            $formatChain = $this->container->createFormatGuesser()->guess($source);
 
-            if (0 === count($formatChain)) {
+            if ($formatChain->isEmpty()) {
                 throw new Exception\IO\Input\FileUnknownFormatException($source);
             }
         } else {
@@ -138,7 +133,7 @@ class Distill
             throw new Exception\IO\Input\FileFormatNotSupportedException($source, $unsupportedFormats[0]);
         }
 
-        return $this->container['extractor.extractor']->extract($source, $target, $formatChain);
+        return $this->container->createExtractor()->extract($source, $target, $formatChain);
     }
 
     /**
@@ -217,7 +212,7 @@ class Distill
     {
         $this->initializeIfNotInitialized();
 
-        return $this->container['chooser'];
+        return $this->container->createChooser();
     }
 
     /**
@@ -296,6 +291,6 @@ class Distill
     {
         $this->initializeIfNotInitialized();
 
-        return $this->container['support_checker'];
+        return $this->container->getSupportChecker();
     }
 }
