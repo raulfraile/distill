@@ -32,7 +32,7 @@ class Gcab extends AbstractCommandMethod
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = 'gcab -x '.escapeshellarg($file).' -C '.escapeshellarg($target);
+        $command = 'gcab -x '.$this->escape($file).' -C '.$this->escape($target);
 
         $exitCode = $this->executeCommand($command);
         if ($exitCode > 0) {

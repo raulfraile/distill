@@ -85,7 +85,7 @@ class Bsdtar extends AbstractCommandMethod implements ListMethodInterface
 
         $namesFile = null;
         if ($this->options?->hasFilters()) {
-            $namesFile = $this->createNamesFile($this->listEntries($file, $format), $target, $format);
+            $namesFile = $this->createNamesFile($this->listSelectedEntries($file, $format), $target, $format);
             if (null === $namesFile) {
                 return true;
             }
@@ -145,13 +145,13 @@ class Bsdtar extends AbstractCommandMethod implements ListMethodInterface
             $time = preg_replace('/\..*$/', '', $properties['time'] ?? '');
 
             $name = preg_replace_callback('/\\\\([0-7]{3})/', fn (array $code): string => chr(octdec($code[1])), $matches[1]);
-            $entries[] = new Entry(
+            $this->addEntry($entries, new Entry(
                 $this->isWindows() ? (string) sapi_windows_cp_conv(sapi_windows_cp_get('ansi'), 65001, $name) : $name,
                 $type,
                 Entry::TYPE_DIRECTORY === $type ? 0 : $this->parseSize($properties['size'] ?? ''),
                 null,
                 1 === preg_match('/^-?\d{1,12}$/', $time) ? new \DateTimeImmutable('@'.$time) : null
-            );
+            ));
         }
 
         return $entries;

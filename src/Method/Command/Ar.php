@@ -32,7 +32,7 @@ class Ar extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $command = 'ar -x '.escapeshellarg($file);
+        $command = 'ar -x '.$this->escape($file);
         $exitCode = $this->executeCommand($command, $output, $target);
 
         if ($exitCode > 0) {

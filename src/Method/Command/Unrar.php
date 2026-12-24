@@ -40,7 +40,7 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
 
         $namesFile = null;
         if ($this->options?->hasFilters()) {
-            $entries = $this->listEntries($file, $format, $this->options->password);
+            $entries = $this->listSelectedEntries($file, $format);
             $namesFile = $this->createNamesFile($entries, $target, $format);
             if (null === $namesFile) {
                 return true;
@@ -106,28 +106,24 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
         Format\FormatInterface $format,
         #[\SensitiveParameter] ?string $password = null
     ): array {
-        $exitCode = $this->captureCommand(
+        [$exitCode, $list, $errors] = $this->captureToFile(
             $this->createCommand('unrar', ['lt', '-scfr', null === $password ? '-p-' : '-p', $file]),
-            $output,
-            null === $password ? null : $password."\n",
-            $errors
+            null === $password ? null : $password."\n"
         );
         if (0 !== $exitCode) {
-            throw $this->isPasswordError($output.$errors)
+            throw $this->isPasswordError(fread($list, 65536).$errors)
                 ? new PasswordException($file, null === $password)
                 : new FileCorruptedException($file);
         }
 
-        // the question is in the same line as the first name
-        $output = preg_replace('/^Enter password[^\n]*?: (?= {8}Name: )/m', '', $output);
-
         $entries = [];
-        foreach (array_slice(preg_split('/^ {8}Name: /m', $output), 1) as $block) {
+        // the question is in the same line as the first name
+        foreach ($this->readBlocks($list, '        Name: ', '/^Enter password[^\n]*?: (?= {8}Name: )/') as $block) {
             [$name, $properties] = explode("\n", $block, 2) + [1 => ''];
             preg_match_all('/^ *([A-Za-z][A-Za-z ]*): (.*)$/m', $properties, $matches);
             $properties = array_combine($matches[1], $matches[2]);
 
-            $entries[] = new Entry(
+            $this->addEntry($entries, new Entry(
                 $this->normalizeName($name),
                 match (true) {
                     'Directory' === ($properties['Type'] ?? '') => Entry::TYPE_DIRECTORY,
@@ -138,7 +134,7 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
                 $this->parseSize($properties['Packed size'] ?? ''),
                 $this->parseDate($properties['mtime'] ?? ''),
                 str_contains($properties['Flags'] ?? '', 'encrypted')
-            );
+            ));
         }
 
         return $entries;

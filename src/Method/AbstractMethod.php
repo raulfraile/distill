@@ -13,12 +13,18 @@ declare(strict_types=1);
 
 namespace Distill\Method;
 
+use Distill\Entry;
 use Distill\Format\FormatInterface;
 use Distill\Exception;
 use Distill\Extractor\Util\Filesystem;
 
 abstract class AbstractMethod implements MethodInterface
 {
+    /**
+     * Function to decide which entries are listed, NULL to list everything.
+     */
+    protected ?\Closure $entryFilter = null;
+
     const OS_TYPE_UNIX = 1;
     const OS_TYPE_DARWIN = 2;
     const OS_TYPE_CYGWIN = 3;
@@ -106,6 +112,28 @@ abstract class AbstractMethod implements MethodInterface
     public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int
     {
         return MethodInterface::SPEED_LEVEL_MIDDLE;
+    }
+
+    /**
+     * Sets a function to decide which entries are listed, to not keep in memory the others. It may throw an exception
+     * to stop.
+     * @param \Closure|null $entryFilter Function that receives an entry and returns a boolean, NULL to list everything.
+     */
+    public function setEntryFilter(?\Closure $entryFilter): void
+    {
+        $this->entryFilter = $entryFilter;
+    }
+
+    /**
+     * Adds an entry to a list, if it is not filtered.
+     * @param Entry[] $entries List.
+     * @param Entry   $entry   Entry.
+     */
+    protected function addEntry(array &$entries, Entry $entry): void
+    {
+        if (null === $this->entryFilter || ($this->entryFilter)($entry)) {
+            $entries[] = $entry;
+        }
     }
 
     protected function checkSupport(FormatInterface $format): void

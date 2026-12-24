@@ -103,7 +103,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
 
         $namesFile = null;
         if ($this->options?->hasFilters()) {
-            $entries = $this->listEntries($file, $format, $this->options->password);
+            $entries = $this->listSelectedEntries($file, $format);
             $namesFile = $this->createNamesFile($entries, $target, $format);
             if (null === $namesFile) {
                 return true;
@@ -260,14 +260,12 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
         Format\FormatInterface $format,
         #[\SensitiveParameter] ?string $password = null
     ): array {
-        $exitCode = $this->captureCommand(
+        [$exitCode, $list, $errors] = $this->captureToFile(
             $this->createCommand($this->command, ['l', '-slt', '-ba', '-sccUTF-8', ...(null === $password ? ['-p'] : []), $file]),
-            $output,
-            null === $password ? null : $password."\n",
-            $errors
+            null === $password ? null : $password."\n"
         );
         if (!in_array($exitCode, [self::EXIT_CODE_OK, self::EXIT_CODE_WARNING], true)) {
-            if ($this->isPasswordError($output.$errors)) {
+            if ($this->isPasswordError(fread($list, 65536).$errors)) {
                 throw new Exception\IO\Input\PasswordException($file, null === $password);
             }
 
@@ -275,7 +273,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
         }
 
         $entries = [];
-        foreach (array_slice(preg_split('/^Path = /m', $output), 1) as $block) {
+        foreach ($this->readBlocks($list, 'Path = ') as $block) {
             [$name, $properties] = explode("\n", $block, 2) + [1 => ''];
             preg_match_all('/^([A-Z][A-Za-z ]*) = (.*)$/m', $properties, $matches);
             $properties = array_combine($matches[1], $matches[2]);
@@ -289,14 +287,14 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
                 $type = Entry::TYPE_DIRECTORY;
             }
 
-            $entries[] = new Entry(
+            $this->addEntry($entries, new Entry(
                 $this->normalizeName($name),
                 $type,
                 $this->parseSize($properties['Size'] ?? ''),
                 $this->parseSize($properties['Packed Size'] ?? ''),
                 $this->parseDate($properties['Modified'] ?? ''),
                 '+' === ($properties['Encrypted'] ?? '')
-            );
+            ));
         }
 
         return $entries;

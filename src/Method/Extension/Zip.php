@@ -132,14 +132,14 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
                 $type = Entry::TYPE_LINK;
             }
 
-            $entries[] = new Entry(
+            $this->addEntry($entries, new Entry(
                 $stat['name'],
                 $type,
                 $stat['size'],
                 $stat['comp_size'],
                 (new \DateTimeImmutable())->setTimestamp($stat['mtime']),
                 0 !== $stat['encryption_method']
-            );
+            ));
         }
         $archive->close();
 
