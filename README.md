@@ -84,6 +84,23 @@ try {
 * `OperationNotSupportedException` is thrown if there is no available method that supports limits. This is always the
   case for `shar` and `phar` files.
 
+## Checksum
+
+If you know the SHA-256 checksum of the file, Distill can check it before opening it:
+
+```php
+use Distill\Exception\IO\Input\ChecksumException;
+
+try {
+    $distill->extract('path/to/file.zip', 'path/to/target', options: new ExtractOptions(sha256: $checksum));
+} catch (ChecksumException $e) {
+    // the file is damaged or is not the expected one, and the target has not been modified
+}
+```
+
+It works with all the formats, and also with `listEntries()`. Get the checksum from a source that you trust: if it comes
+from the same place as the file, someone could have changed both.
+
 ## Extract some files
 
 `include` and `exclude` accept names and patterns. `exclude` has priority over `include`:
@@ -131,7 +148,7 @@ Each `Entry` has `name`, `type` (`file`, `directory` or `link`), `size`, `compre
 declares, so they may be false: use the limits to protect your application.
 
 Files such as `tar.xz` are uncompressed to a temporary directory to list them. `listEntries()` accepts the same options
-to limit its size, filter the entries or set the password. `ar`, `phar` and `shar` files cannot be listed.
+to limit its size, filter the entries, or set the password or the checksum. `ar`, `phar` and `shar` files cannot be listed.
 
 ## Formats
 

@@ -5,7 +5,9 @@ namespace Distill\Tests;
 use Distill\Distill;
 use Distill\Entry;
 use Distill\Exception\InvalidArgumentException;
+use Distill\Exception\IO\Input\ChecksumException;
 use Distill\Exception\IO\Input\FileCorruptedException;
+use Distill\Exception\IO\Input\FileNotFoundException;
 use Distill\Exception\IO\Input\LimitExceededException;
 use Distill\Exception\IO\Input\PasswordException;
 use Distill\Exception\Method\OperationNotSupportedException;
@@ -63,6 +65,83 @@ class OptionsTest extends TestCase
         $this->assertSame(150, (new ExtractOptions(maxRatio: 1.5))->getMaxExtractedSize(100));
         $this->assertSame(50, (new ExtractOptions(maxSize: 50, maxRatio: 1.5))->getMaxExtractedSize(100));
         $this->assertSame(PHP_INT_MAX, (new ExtractOptions(maxRatio: PHP_INT_MAX))->getMaxExtractedSize(100));
+    }
+
+    #[DataProvider('getChecksumFiles')]
+    public function testChecksum(string $name)
+    {
+        $file = $this->filesPath.$name;
+        $checksum = hash_file('sha256', $file);
+
+        // formats without support for other options are also valid
+        foreach ([$checksum, strtoupper($checksum)] as $sha256) {
+            $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(sha256: $sha256)));
+            $this->assertUncompressed($this->target, $name);
+            $this->filesystem->remove($this->target);
+        }
+    }
+
+    public static function getChecksumFiles(): array
+    {
+        return ['zip' => ['file_ok.zip'], 'tar.gz' => ['file_ok.tar.gz'], 'phar' => ['file_ok.phar']];
+    }
+
+    public function testFilesWithOtherChecksumAreRejected()
+    {
+        // the checksum is checked first, even if the format is unknown
+        $files = [$this->filesPath.'file_ok.zip', $this->createFile('unknown', 'other contents')];
+        $expected = hash('sha256', 'expected');
+        $options = new ExtractOptions(sha256: $expected);
+        $this->createFile('target/original', 'original');
+
+        foreach ($files as $file) {
+            foreach ([
+                fn () => $this->distill->extract($file, $this->target, null, $options),
+                fn () => $this->distill->extractWithoutRootDirectory($file, $this->target, null, $options),
+                fn () => $this->distill->listEntries($file, null, $options),
+            ] as $operation) {
+                try {
+                    $operation();
+                    $this->fail('The checksum is not valid');
+                } catch (ChecksumException $e) {
+                    $this->assertSame($file, $e->getFilename());
+                    $this->assertSame($expected, $e->getExpectedChecksum());
+                    $this->assertSame(hash_file('sha256', $file), $e->getActualChecksum());
+                    $this->assertSame(['.', '..', 'original'], scandir($this->target));
+                }
+            }
+        }
+    }
+
+    public function testChecksumWithOtherOptions()
+    {
+        $file = $this->filesPath.'file_ok.zip';
+        $options = new ExtractOptions(maxSize: 1000, include: ['1.txt'], sha256: hash_file('sha256', $file));
+
+        $this->assertFalse($options->isEmpty());
+        $this->assertSame($options->sha256, $options->withoutFilters()->sha256);
+        $this->assertCount(1, $this->distill->listEntries($file, null, $options));
+        $this->assertTrue($this->distill->extract($file, $this->target, null, $options));
+        $this->assertSame(['.', '..', '1.txt'], scandir($this->target));
+    }
+
+    public function testChecksumOfMissingFiles()
+    {
+        $this->expectException(FileNotFoundException::class);
+
+        $this->distill->extract($this->target, $this->target, null, new ExtractOptions(sha256: hash('sha256', '')));
+    }
+
+    public function testInvalidChecksums()
+    {
+        foreach (['', 'abc', str_repeat('g', 64), str_repeat('a', 40), str_repeat('a', 64)."\n"] as $checksum) {
+            try {
+                new ExtractOptions(sha256: $checksum);
+                $this->fail('The checksum should not be valid');
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     /**

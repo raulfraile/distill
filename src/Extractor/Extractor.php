@@ -219,7 +219,10 @@ class Extractor implements ExtractorInterface
         $path = $this->getAbsolutePath($source);
 
         $this->source = $source;
-        $this->options = null === $options || $options->isEmpty() ? null : $options;
+        // the checksum has already been checked, and it does not depend on the methods
+        $needsOptions = null !== $options
+            && ($options->hasLimits() || $options->hasFilters() || null !== $options->password);
+        $this->options = $needsOptions ? $options : null;
         $this->maxSize = $this->options?->getMaxExtractedSize(filesize($path));
 
         try {
