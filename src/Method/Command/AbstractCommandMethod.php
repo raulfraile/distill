@@ -82,6 +82,13 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      */
     protected function findWindowsCommand(string $command): ?string
     {
+        if ('bsdtar' === $command) {
+            // it is part of Windows. The tar command of the PATH may be a different one
+            $path = getenv('SystemRoot').'\\System32\\tar.exe';
+
+            return '' !== (string) getenv('SystemRoot') && @is_file($path) ? $path : null;
+        }
+
         if (!isset(self::WINDOWS_DIRECTORIES[$command])) {
             return null;
         }

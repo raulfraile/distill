@@ -33,6 +33,7 @@ use Distill\Format\Simple\Xz;
 use Distill\Format\Simple\Z;
 use Distill\Format\Simple\Zst;
 use Distill\Method\Command\AbstractCommandMethod;
+use Distill\Method\Command\Bsdtar;
 use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
 use Distill\Method\Native\GzipExtractor;
@@ -346,7 +347,8 @@ class Extractor implements ExtractorInterface
             $isAnyMethod = true;
             $guard = $this->createGuard($target, $isFinal);
 
-            if ($method instanceof ListMethodInterface && $options->hasLimits() && !$isCompressor) {
+            // bsdtar would uncompress everything without any limit
+            if ($method instanceof ListMethodInterface && $options->hasLimits() && !$isCompressor && !$method instanceof Bsdtar) {
                 // reject it before writing anything if it is already known that it exceeds the limits
                 $entries = $method->listEntries($source, $format, $options->password);
                 $entries = array_filter($entries, fn (Entry $entry): bool => $options->matches($entry->name));
@@ -532,6 +534,11 @@ class Extractor implements ExtractorInterface
         }
 
         foreach ($this->getExactMethodsFirst() as $method) {
+            if ($method instanceof Bsdtar && $this->options?->hasLimits()) {
+                // it uncompresses everything, and there is no way to limit that
+                continue;
+            }
+
             if ($method instanceof ListMethodInterface && $method->isSupported() && $method->isFormatSupported($format)) {
                 return $method->listEntries($source, $format, $this->options?->password);
             }

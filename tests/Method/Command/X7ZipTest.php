@@ -48,4 +48,28 @@ class X7ZipTest extends AbstractMethodTestCase
 
         $this->assertTrue((new \ReflectionMethod($this->method, 'checkFormatSupport'))->invoke($this->method, $format));
     }
+
+    public function testOtherNamesOfTheCommand()
+    {
+        $this->skipOnWindows('it is always "7z"');
+        $path = getenv('PATH');
+        $command = exec('command -v 7z || command -v 7zz || command -v 7za');
+
+        foreach (['7z', '7zz', '7za'] as $name) {
+            $script = $this->createFile('bin-'.$name.'/'.$name, "#!/bin/sh\nPATH=".escapeshellarg($path).' exec '.escapeshellarg($command).' "$@"'."\n");
+            chmod($script, 0755);
+            putenv('PATH='.dirname($script));
+
+            try {
+                $method = new Method\Command\X7Zip();
+                $target = $this->getTemporaryPath().'/target-'.$name;
+                $this->assertTrue($method->isSupported());
+                $this->assertTrue($method->extract($this->filesPath.'file_ok.7z', $target, new Format\Simple\X7z()));
+                $this->assertNotEmpty($method->listEntries($this->filesPath.'file_ok.7z', new Format\Simple\X7z()));
+            } finally {
+                putenv('PATH='.$path);
+            }
+            $this->assertUncompressed($target, 'file_ok.7z');
+        }
+    }
 }

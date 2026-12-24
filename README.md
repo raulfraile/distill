@@ -24,15 +24,28 @@ Distill requires PHP 8.2 or higher, and has no other dependencies. The formats t
 `shar` files are shell scripts, and extracting them runs whatever they contain. They are not extracted unless you
 call `$distill->enableMethod(\Distill\Method\Command\Unshar::getName())`: only do it with files that you trust.
 
+### bsdtar
+
+`bsdtar` is the `tar` command of macOS, Windows and the BSD systems, and can be installed on Linux. It extracts several
+formats without anything else, but it is only used if there is no specific command, as it has some restrictions:
+
+* It does not support passwords. Encrypted `rar` files may throw `FileCorruptedException`.
+* It cannot use filters and limits at the same time, or limits with `listEntries()`.
+* It only supports some of the `rar` files.
+
 ### Windows
 
-The only commands used on Windows are `7z`, from [7-Zip](https://www.7-zip.org/), and `unrar`, from
-[WinRAR](https://www.win-rar.com/). They are found in their usual directories inside `Program Files`, or in the `PATH`.
+The only commands used on Windows are `7z`, from [7-Zip](https://www.7-zip.org/), `unrar`, from
+[WinRAR](https://www.win-rar.com/), and the `tar` command that is part of Windows. The first two are found in their usual
+directories inside `Program Files`, or in the `PATH`.
 There are some differences with other systems:
 
 * A single file may far exceed `maxSize` before the command is stopped, even reaching its full size, as there is no way
   to limit the size of the files that a command writes. It is deleted afterwards, and the target is not modified.
-* `modificationDate` is `null` for the entries listed by a command.
+* `tar` is only used for the formats that PHP and `7z` cannot extract. Without `7z`, names with characters that are not in
+  the language of the system throw `OperationNotSupportedException`, and only `7z`, `cab` and `rar` files can be listed or
+  filtered.
+* `modificationDate` is `null` for the entries listed by `7z` or `unrar`.
 * Files that contain symbolic links may fail, as Windows restricts who can create them.
 
 ## Installation
@@ -115,7 +128,8 @@ $distill->extract('path/to/file.zip', 'path/to/target', options: new ExtractOpti
 * `*` and `?` match any characters except `/`. `**` matches directories at any level.
 * A pattern that matches a directory applies to everything inside.
 * The limits only take into account the selected files.
-* There must be a method that can list the format, so it is not possible with `ar`, `phar` and `shar` files.
+* There must be a method that can list the format, so it is not possible with `phar` and `shar` files, and
+  `ar` files need `bsdtar`.
 
 ## Passwords
 
@@ -148,7 +162,8 @@ Each `Entry` has `name`, `type` (`file`, `directory` or `link`), `size`, `compre
 declares, so they may be false: use the limits to protect your application.
 
 Files such as `tar.xz` are uncompressed to a temporary directory to list them. `listEntries()` accepts the same options
-to limit its size, filter the entries, or set the password or the checksum. `ar`, `phar` and `shar` files cannot be listed.
+to limit its size, filter the entries, or set the password or the checksum. `phar` and `shar` files cannot be listed, and
+`ar` files need `bsdtar`.
 
 ## Formats
 
@@ -157,30 +172,32 @@ Distill uses the first available option for each format, starting with the faste
 | Format | PHP extensions | Commands | Plain PHP |
 |---|---|---|---|
 | `zip`, `jar`, `epub`, `apk`, `war`, `ear`, `whl`, `xpi`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp` | `zip` | `unzip`, `7z` | |
-| `tar` | `phar` | `tar`, `7z` | Yes |
-| `tar.gz`, `tar.bz2` | `phar` | `tar` | |
-| `tar.xz`, `tar.zst`, `tar.lz`, `tar.lzma`, `tar.Z` | | `tar` | |
+| `tar` | `phar` | `tar`, `bsdtar`, `7z` | Yes |
+| `tar.gz`, `tar.bz2` | `phar` | `tar`, `bsdtar` | |
+| `tar.xz`, `tar.zst`, `tar.lz`, `tar.lzma`, `tar.Z` | | `tar`, `bsdtar` | |
 | `gz` | `zlib` | `gzip`, `7z` | Yes |
 | `bz2` | `bz2` | `bzip2`, `7z` | |
 | `xz`, `lzma` | | `xz`, `7z` | |
 | `zst` | | `zstd`, `7z` | |
 | `lz` | | `lzip` | |
 | `Z` | | `gzip`, `7z` | |
-| `7z` | | `7z` | |
-| `rar` | `rar` | `unrar`, `7z` | |
+| `7z` | | `7z`, `bsdtar` | |
+| `rar` | `rar` | `unrar`, `7z`, `bsdtar` | |
 | `phar` | `phar` | | |
-| `cab` | | `cabextract`, `gcab`, `7z` | |
-| `ar`, `deb` | | `ar`, `7z` (only `deb`) | |
-| `cpio` | | `cpio`, `7z` | |
+| `cab` | | `cabextract`, `gcab`, `7z`, `bsdtar` | |
+| `ar`, `deb` | | `ar`, `7z` (only `deb`), `bsdtar` | |
+| `cpio` | | `cpio`, `7z`, `bsdtar` | |
+| `iso` | | `7z`, `bsdtar` | |
 | `shar` | | `sh`, [disabled by default](#requirements) | |
-| `arj`, `chm`, `dmg`, `exe`, `hfs`, `img`, `iso`, `lzh`, `msi`, `rpm`, `wim`, `squashfs`, `snap`, `xar`, `pkg`, `vhd`, `vmdk`, `qcow2` | | `7z` | |
+| `arj`, `chm`, `dmg`, `exe`, `hfs`, `img`, `lzh`, `msi`, `rpm`, `wim`, `squashfs`, `snap`, `xar`, `pkg`, `vhd`, `vmdk`, `qcow2` | | `7z` | |
 
 * Compressed `tar` files are extracted in two steps when there is no option for the whole format. For example, `tar.zst`
   files only need `zstd`.
 * The format comes from the extension. If it is missing, unknown or contradicts the contents of the file, the format is
   detected from its first bytes. `shar` and `exe` files are never detected, and neither are formats without a clear
   signature, such as `lzma`, `dmg` or `img`.
-* `7z` does not support every format in all its versions: Distill checks what the installed one can read.
+* `7z` may also be installed as `7zz` or `7za`. It does not support every format in all its versions: Distill checks what
+  the installed one can read.
 * The files inside `exe` files are extracted if they are self-extracting archives or installers. For any other program,
   its internal sections are extracted.
 

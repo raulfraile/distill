@@ -6,6 +6,7 @@ use Distill\Distill;
 use Distill\Format;
 use Distill\Exception;
 use Distill\Format\FormatInterface;
+use Distill\Method\Command\Bsdtar;
 use Distill\Method\Command\Cabextract;
 use Distill\Method\Command\Gnome\Gcab;
 use Distill\Method\Command\GnuTar;
@@ -461,6 +462,7 @@ class DistillTest extends TestCase
         $this->distill->disableMethod(Cabextract::getName());
         $this->distill->disableMethod(Gcab::getName());
         $this->distill->disableMethod(X7Zip::getName());
+        $this->distill->disableMethod(Bsdtar::getName());
 
         $result = $this->distill
             ->extract($this->filesPath.'file_ok.cab', $target, new Format\Simple\Cab());

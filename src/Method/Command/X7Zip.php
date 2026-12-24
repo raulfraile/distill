@@ -71,6 +71,11 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
     ];
 
     /**
+     * Name of the command.
+     */
+    private string $command = '7z';
+
+    /**
      * Output of the command that lists the available formats.
      * @var string|null
      */
@@ -108,7 +113,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
 
         $this->input = null === $this->options?->password ? null : $this->options->password."\n";
         try {
-            $exitCode = $this->executeCommand($this->createCommand('7z', $arguments), $output);
+            $exitCode = $this->executeCommand($this->createCommand($this->command, $arguments), $output);
         } finally {
             $this->input = null;
             if (null !== $namesFile) {
@@ -133,7 +138,15 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
     public function isSupported(): bool
     {
         if (null === $this->supported) {
-            $this->supported = $this->existsCommand('7z');
+            $this->supported = false;
+            // the official version for Linux is "7zz", and "7za" is a smaller one
+            foreach (['7z', '7zz', '7za'] as $command) {
+                if ($this->existsCommand($command)) {
+                    $this->command = $command;
+                    $this->supported = true;
+                    break;
+                }
+            }
         }
 
         return $this->supported;
@@ -183,7 +196,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
     {
         if (null === $this->availableFormats) {
             $this->availableFormats = '';
-            if ($this->isSupported() && 0 === $this->executeCommand($this->createCommand('7z', ['i']), $output)) {
+            if ($this->isSupported() && 0 === $this->executeCommand($this->createCommand($this->command, ['i']), $output)) {
                 $this->availableFormats = implode("\n", $output);
             }
         }
@@ -229,7 +242,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
         }
 
         try {
-            $exitCode = $this->executeCommand($this->createCommand('7z', ['t', $sample]));
+            $exitCode = $this->executeCommand($this->createCommand($this->command, ['t', $sample]));
         } finally {
             if (null !== $temporaryFile) {
                 unlink($temporaryFile);
@@ -248,7 +261,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
         #[\SensitiveParameter] ?string $password = null
     ): array {
         $exitCode = $this->captureCommand(
-            $this->createCommand('7z', ['l', '-slt', '-ba', '-sccUTF-8', ...(null === $password ? ['-p'] : []), $file]),
+            $this->createCommand($this->command, ['l', '-slt', '-ba', '-sccUTF-8', ...(null === $password ? ['-p'] : []), $file]),
             $output,
             null === $password ? null : $password."\n",
             $errors

@@ -1,5 +1,10 @@
 # Upgrade notes
 
+## From 1.1.2 to 1.1.3
+
+* The `Bsdtar` method is used instead of `GnuTar` and `Cpio` if the installed commands are `bsdtar` and `bsdcpio`, as in
+  macOS. If you disable those methods there, disable the new one too.
+
 ## From 1.1.0 to 1.1.1
 
 * On Windows, the `7z` and `unrar` commands are now used if 7-Zip and WinRAR are installed.

@@ -33,7 +33,8 @@ class Zstd extends AbstractCommandMethod
         $this->getFilesystem()->mkdir($target);
 
         $filename = pathinfo($file, PATHINFO_FILENAME);
-        $exitCode = $this->executeDecompressor('zstd -dcq', $file, $target.DIRECTORY_SEPARATOR.$filename);
+        // it ignores symbolic links
+        $exitCode = $this->executeDecompressor('zstd -dcq', realpath($file) ?: $file, $target.DIRECTORY_SEPARATOR.$filename);
 
         if ($exitCode > 0) {
             throw new FileCorruptedException($file);

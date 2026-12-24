@@ -19,4 +19,15 @@ class ZstdTest extends AbstractMethodTestCase
         parent::setUp();
     }
 
+
+    public function testLinks()
+    {
+        $this->skipOnWindows('the command is not used');
+        $this->filesystem->mkdir($this->getTemporaryPath());
+        $link = $this->getTemporaryPath().'/link.zst';
+        symlink(realpath($this->filesPath.'file_ok.zst'), $link);
+
+        $this->assertTrue($this->method->extract($link, $this->getTemporaryPath().'/target', new Format\Simple\Zst()));
+        $this->assertStringEqualsFile($this->getTemporaryPath().'/target/link', "1.txt file\n");
+    }
 }

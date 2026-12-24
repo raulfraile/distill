@@ -78,7 +78,12 @@ class GnuTar extends AbstractCommandMethod
     public function isSupported(): bool
     {
         if (null === $this->supported) {
-            $this->supported = $this->existsCommand('tar');
+            $this->supported = false;
+            if ($this->existsCommand('tar')) {
+                $this->executeCommand('tar --version', $version);
+                // there is another method for it
+                $this->supported = !str_contains(implode('', $version ?? []), 'bsdtar');
+            }
         }
 
         return $this->supported;
@@ -119,7 +124,7 @@ class GnuTar extends AbstractCommandMethod
     {
         $this->executeCommand('tar --version', $version);
         if (!str_contains(implode('', $version), 'GNU tar')) {
-            // bsdtar and busybox do not need other commands for the most common ones
+            // busybox does not need other commands for the most common ones
             return in_array($class, [
                 Format\Composed\TarBz2::class,
                 Format\Composed\TarGz::class,
