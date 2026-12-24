@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Distill\Method\Command;
 
 use Distill\Exception;
+use Distill\ExtractOptions;
 use Distill\Format;
 
 /**
@@ -35,9 +36,9 @@ class Unshar extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $command = sprintf('cd %s && sh %s', escapeshellarg($target), escapeshellarg($file));
+        $command = 'sh '.escapeshellarg($file);
 
-        $exitCode = $this->executeCommand($command);
+        $exitCode = $this->executeCommand($command, $output, $target);
 
         if (2 === $exitCode) {
             throw new Exception\IO\Input\FileCorruptedException($file);
@@ -72,5 +73,14 @@ class Unshar extends AbstractCommandMethod
     public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
         return $format instanceof Format\Simple\Shar;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function supportsOptions(Format\FormatInterface $format, ExtractOptions $options): bool
+    {
+        // the file is a program, which can do anything
+        return false;
     }
 }

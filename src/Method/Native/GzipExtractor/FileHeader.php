@@ -474,4 +474,24 @@ class FileHeader
 
         return $this;
     }
+
+    /**
+     * Gets the name stored in a file, without any directories.
+     * @param string $file File path.
+     *
+     * @return string|null
+     */
+    public static function getFilename(string $file): ?string
+    {
+        $fileHandler = fopen($file, 'rb');
+        if (false === $fileHandler) {
+            return null;
+        }
+
+        try {
+            return self::createFromResource($file, $fileHandler)->getSafeOriginalFilename();
+        } finally {
+            fclose($fileHandler);
+        }
+    }
 }

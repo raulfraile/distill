@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace Distill\Method\Command;
 
+use Distill\Entry;
 use Distill\Exception;
 use Distill\Format;
+use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
 
 /**
@@ -22,7 +24,7 @@ use Distill\Method\MethodInterface;
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
-class X7Zip extends AbstractCommandMethod
+class X7Zip extends AbstractCommandMethod implements ListMethodInterface
 {
     const EXIT_CODE_OK = 0;
     const EXIT_CODE_WARNING = 1;
@@ -193,5 +195,44 @@ class X7Zip extends AbstractCommandMethod
         $exitCode = $this->executeCommand('7z t '.escapeshellarg($samples[Format\FormatInterface::SAMPLE_REGULAR]));
 
         return 0 === $exitCode;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function listEntries(string $file, Format\FormatInterface $format): array
+    {
+        // dates are printed in the local time
+        $exitCode = $this->captureCommand('TZ=UTC 7z l -slt -ba -sccUTF-8 '.escapeshellarg($file), $output);
+        if (!in_array($exitCode, [self::EXIT_CODE_OK, self::EXIT_CODE_WARNING], true)) {
+            throw new Exception\IO\Input\FileCorruptedException($file);
+        }
+
+        $entries = [];
+        foreach (preg_split('/^Path = /m', $output, -1, PREG_SPLIT_NO_EMPTY) as $block) {
+            [$name, $properties] = explode("\n", $block, 2) + [1 => ''];
+            preg_match_all('/^([A-Z][A-Za-z ]*) = (.*)$/m', $properties, $matches);
+            $properties = array_combine($matches[1], $matches[2]);
+            // for example, "D drwxr-xr-x" or "-rw-r--r--"
+            $mode = ($properties['Attributes'] ?? '').' '.($properties['Mode'] ?? '');
+
+            $type = Entry::TYPE_FILE;
+            if ('' !== ($properties['Symbolic Link'] ?? '') || preg_match('/(^| )l[r-][w-]/', $mode)) {
+                $type = Entry::TYPE_LINK;
+            } elseif ('+' === ($properties['Folder'] ?? '') || str_starts_with($mode, 'D') || preg_match('/(^| )d[r-][w-]/', $mode)) {
+                $type = Entry::TYPE_DIRECTORY;
+            }
+
+            $entries[] = new Entry(
+                $name,
+                $type,
+                $this->parseSize($properties['Size'] ?? ''),
+                $this->parseSize($properties['Packed Size'] ?? ''),
+                $this->parseDate($properties['Modified'] ?? ''),
+                '+' === ($properties['Encrypted'] ?? '')
+            );
+        }
+
+        return $entries;
     }
 }

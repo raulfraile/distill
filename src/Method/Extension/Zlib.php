@@ -18,14 +18,18 @@ use Distill\Format;
 use Distill\Method\AbstractMethod;
 use Distill\Method\MethodInterface;
 use Distill\Method\Native\GzipExtractor\FileHeader;
+use Distill\Method\OptionsMethodInterface;
+use Distill\Method\OptionsTrait;
 
 /**
  * Extracts files from gz archives using the zlib extension.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
-class Zlib extends AbstractMethod
+class Zlib extends AbstractMethod implements OptionsMethodInterface
 {
+    use OptionsTrait;
+
     /**
      * {@inheritdoc}
      */
@@ -37,7 +41,7 @@ class Zlib extends AbstractMethod
             throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH);
         }
 
-        $originalFilename = $this->getOriginalFilename($file);
+        $originalFilename = FileHeader::getFilename($file);
         if (null === $originalFilename) {
             $originalFilename = pathinfo($file, PATHINFO_FILENAME);
         }
@@ -47,7 +51,7 @@ class Zlib extends AbstractMethod
         $this->getFilesystem()->mkdir($target);
         $destination = fopen($target . DIRECTORY_SEPARATOR . $originalFilename, 'w');
 
-        $bytes = stream_copy_to_stream($source, $destination);
+        $bytes = $this->copyStream($source, $destination);
 
         gzclose($source);
         fclose($destination);

@@ -32,12 +32,8 @@ class Xz extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $copiedFile = $target.DIRECTORY_SEPARATOR.basename($file);
-        $this->getFilesystem()->copy($file, $copiedFile);
-
-        $command = sprintf("xz -d %s", escapeshellarg($copiedFile));
-
-        $exitCode = $this->executeCommand($command);
+        $filename = pathinfo($file, PATHINFO_FILENAME);
+        $exitCode = $this->executeDecompressor('xz -dc', $file, $target.DIRECTORY_SEPARATOR.$filename);
 
         if (1 === $exitCode) {
             throw new FileCorruptedException($file);

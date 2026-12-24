@@ -135,6 +135,75 @@ class Filesystem
     }
 
     /**
+     * Deletes a temporary directory, even if there are extracted directories without permissions to do it.
+     * @param string $directory Directory.
+     */
+    public function removeTemporaryDirectory(string $directory): void
+    {
+        $this->makeAccessible($directory);
+        $this->remove($directory);
+    }
+
+    /**
+     * Moves the contents of a directory to another one, replacing the files that already exist.
+     * @param string $source Source directory.
+     * @param string $target Target directory.
+     */
+    public function moveContents(string $source, string $target): void
+    {
+        $this->mkdir($target);
+
+        $files = iterator_to_array(new \FilesystemIterator($source, \FilesystemIterator::SKIP_DOTS), false);
+        foreach ($files as $file) {
+            $path = $file->getPathname();
+            $targetPath = $target.DIRECTORY_SEPARATOR.$file->getFilename();
+            $isDirectory = is_dir($path) && !is_link($path);
+
+            // links are replaced, as they could point to any other place
+            if (is_link($targetPath) || (is_file($targetPath) && $isDirectory)) {
+                $this->remove($targetPath);
+            }
+
+            if (!$isDirectory) {
+                $this->rename($path, $targetPath);
+                continue;
+            }
+
+            clearstatcache(true, $path);
+            $permissions = fileperms($path) & 0777;
+            $modificationTime = filemtime($path);
+            // moving a directory needs permission to write in it
+            @chmod($path, $permissions | 0700);
+
+            if (is_dir($targetPath)) {
+                $this->moveContents($path, $targetPath);
+            } else {
+                $this->rename($path, $targetPath);
+            }
+
+            @touch($targetPath, $modificationTime);
+            @chmod($targetPath, $permissions);
+            clearstatcache(true, $targetPath);
+        }
+    }
+
+    /**
+     * Gives the owner access to a directory and all its subdirectories.
+     * @param string $directory Directory.
+     */
+    private function makeAccessible(string $directory): void
+    {
+        if (is_link($directory) || !is_dir($directory)) {
+            return;
+        }
+
+        @chmod($directory, 0700);
+        foreach (new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS) as $file) {
+            $this->makeAccessible($file->getPathname());
+        }
+    }
+
+    /**
      * Moves a file or directory, even across different partitions.
      * @param string $source Source path.
      * @param string $target Target path.

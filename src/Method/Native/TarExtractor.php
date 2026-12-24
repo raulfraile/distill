@@ -13,19 +13,25 @@ declare(strict_types=1);
 
 namespace Distill\Method\Native;
 
+use Distill\Entry;
 use Distill\Exception;
 use Distill\Format\FormatInterface;
 use Distill\Format\Simple\Tar;
 use Distill\Method\AbstractMethod;
+use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
+use Distill\Method\OptionsMethodInterface;
+use Distill\Method\OptionsTrait;
 
 /**
  * Extracts files from tar archives natively from PHP.
  *
  * @author Raul Fraile <raulfraile@gmail.com>
  */
-class TarExtractor extends AbstractMethod
+class TarExtractor extends AbstractMethod implements ListMethodInterface, OptionsMethodInterface
 {
+    use OptionsTrait;
+
     const TYPE_FILE = 0;
     const TYPE_HARD_LINK = 1;
     const TYPE_SYMBOLIC_LINK = 2;
@@ -47,6 +53,11 @@ class TarExtractor extends AbstractMethod
     const TYPE_PAX_GLOBAL_HEADER = 'g';
 
     const SIZE_HEADER_BLOCK = 512;
+
+    /**
+     * Metadata, such as long names, is loaded in memory.
+     */
+    const MAX_METADATA_SIZE = 8388608;
 
     /**
      * {@inheritdoc}
@@ -282,6 +293,10 @@ class TarExtractor extends AbstractMethod
      */
     protected function readBlockData($fileHandler, int $size, string $filename): string
     {
+        if ($size > self::MAX_METADATA_SIZE) {
+            throw new Exception\IO\Input\FileCorruptedException($filename);
+        }
+
         // fread() does not accept a length of zero
         $data = $size > 0 ? fread($fileHandler, $size) : '';
         if (false === $data || strlen($data) !== $size) {
@@ -353,6 +368,76 @@ class TarExtractor extends AbstractMethod
     {
         $hardlinks = [];
         $directories = [];
+
+        foreach ($this->readMembers($fileHandler, $filename) as $fields) {
+            $name = $fields['name'];
+            $location = $this->getLocation($target, $name, $filename);
+            if ($location !== $target) {
+                $this->guard?->addFile();
+            }
+
+            switch ($fields['type']) {
+                case self::TYPE_DIRECTORY:
+                    $this->doExtractDir($location);
+                    $directories[$location] = $fields;
+                    break;
+                case self::TYPE_HARD_LINK:
+                    $hardlinks[$name] = $fields;
+                    break;
+                case self::TYPE_SYMBOLIC_LINK:
+                    $this->doExtractSymLink($location, $fields);
+                    break;
+                case self::TYPE_CHARACTER_SPECIAL:
+                case self::TYPE_BLOCK_SPECIAL:
+                case self::TYPE_FIFO:
+                    // not supported, they do not have any data
+                    break;
+                case self::TYPE_GNU_SPARSE:
+                case self::TYPE_GNU_MULTI_VOLUME:
+                    // extracting it as a regular file would write wrong contents
+                    throw new Exception\IO\Input\FileCorruptedException($filename);
+                default:
+                    // POSIX: unknown types must be extracted as regular files
+                    if (str_ends_with($name, '/')) {
+                        // directory in archives older than the directory type
+                        $this->doExtractDir($location);
+                        $directories[$location] = $fields;
+                    } else {
+                        $this->doExtractFile($location, $fileHandler, $fields['size'], $filename);
+                        $this->restoreAttributes($location, $fields);
+                    }
+            }
+        }
+
+        // This should be done after extract all the files
+        foreach ($hardlinks as $name => $fields) {
+            $this->doExtractHardLink(
+                $this->getLocation($target, (string) $name, $filename),
+                $this->getLocation($target, $fields['link'], $filename)
+            );
+        }
+
+        // Extracting files changes the date of their directories, and needs permission to write in them. The
+        // children go first, as the parents may not be accessible afterwards
+        krsort($directories, SORT_STRING);
+        foreach ($directories as $location => $fields) {
+            // the target directory itself belongs to the user
+            if ($location !== $target) {
+                $this->restoreAttributes($location, $fields);
+            }
+        }
+    }
+
+    /**
+     * Reads the members of the file, without the metadata ones. The data can be read after getting each member.
+     * @param resource $fileHandler File handler.
+     * @param string   $filename    File name.
+     *
+     * @return \Generator Fields of each member.
+     */
+    protected function readMembers($fileHandler, string $filename): \Generator
+    {
+        $fileSize = fstat($fileHandler)['size'];
         $globalRecords = [];
         // values for the next member, set by the metadata members before it
         $records = [];
@@ -392,59 +477,89 @@ class TarExtractor extends AbstractMethod
             $fields = $this->applyPaxRecords($fields, array_replace($globalRecords, $records), $filename);
             $records = [];
 
-            $name = $fields['name'];
-            $location = $this->getLocation($target, $name, $filename);
-
-            switch ($fields['type']) {
-                case self::TYPE_DIRECTORY:
-                    $this->doExtractDir($location);
-                    $directories[$location] = $fields;
-                    break;
-                case self::TYPE_HARD_LINK:
-                    $hardlinks[$name] = $fields;
-                    break;
-                case self::TYPE_SYMBOLIC_LINK:
-                    $this->doExtractSymLink($location, $fields);
-                    break;
-                case self::TYPE_CHARACTER_SPECIAL:
-                case self::TYPE_BLOCK_SPECIAL:
-                case self::TYPE_FIFO:
-                    // not supported, they do not have any data
-                    break;
-                case self::TYPE_GNU_SPARSE:
-                case self::TYPE_GNU_MULTI_VOLUME:
-                    // extracting it as a regular file would write wrong contents
-                    throw new Exception\IO\Input\FileCorruptedException($filename);
-                default:
-                    // POSIX: unknown types must be extracted as regular files
-                    if (str_ends_with($name, '/')) {
-                        // directory in archives older than the directory type
-                        $this->doExtractDir($location);
-                        $directories[$location] = $fields;
-                    } else {
-                        $this->doExtractFile($location, $this->readBlockData($fileHandler, $fields['size'], $filename));
-                        $this->restoreAttributes($location, $fields);
-                    }
+            $dataSize = $this->hasData($fields) ? $fields['size'] : 0;
+            $position = ftell($fileHandler);
+            if ($dataSize < 0 || $dataSize > $fileSize - $position) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
             }
+
+            yield $fields;
+
+            // data is padded to fill whole blocks
+            $blocks = intdiv($dataSize + self::SIZE_HEADER_BLOCK - 1, self::SIZE_HEADER_BLOCK);
+            fseek($fileHandler, $position + $blocks * self::SIZE_HEADER_BLOCK);
+        }
+    }
+
+    /**
+     * Checks whether there is data after the header of a member.
+     * @param array $fields Fields of the member.
+     *
+     * @return bool
+     */
+    protected function hasData(array $fields): bool
+    {
+        return !$this->isDirectory($fields) && !in_array($fields['type'], [
+            self::TYPE_HARD_LINK,
+            self::TYPE_SYMBOLIC_LINK,
+            self::TYPE_CHARACTER_SPECIAL,
+            self::TYPE_BLOCK_SPECIAL,
+            self::TYPE_FIFO,
+        ], true);
+    }
+
+    /**
+     * Checks whether a member is a directory.
+     * @param array $fields Fields of the member.
+     *
+     * @return bool
+     */
+    protected function isDirectory(array $fields): bool
+    {
+        if (self::TYPE_DIRECTORY === $fields['type']) {
+            return true;
         }
 
-        // This should be done after extract all the files
-        foreach ($hardlinks as $name => $fields) {
-            $this->doExtractHardLink(
-                $this->getLocation($target, (string) $name, $filename),
-                $this->getLocation($target, $fields['link'], $filename)
-            );
-        }
+        // archives older than the directory type
+        return str_ends_with($fields['name'], '/') && !in_array($fields['type'], [
+            self::TYPE_HARD_LINK,
+            self::TYPE_SYMBOLIC_LINK,
+            self::TYPE_CHARACTER_SPECIAL,
+            self::TYPE_BLOCK_SPECIAL,
+            self::TYPE_FIFO,
+        ], true);
+    }
 
-        // Extracting files changes the date of their directories, and needs permission to write in them. The
-        // children go first, as the parents may not be accessible afterwards
-        krsort($directories, SORT_STRING);
-        foreach ($directories as $location => $fields) {
-            // the target directory itself belongs to the user
-            if ($location !== $target) {
-                $this->restoreAttributes($location, $fields);
+    /**
+     * {@inheritdoc}
+     */
+    public function listEntries(string $file, FormatInterface $format): array
+    {
+        $fileHandler = fopen($file, 'rb');
+        $entries = [];
+
+        try {
+            foreach ($this->readMembers($fileHandler, $file) as $fields) {
+                $size = $this->hasData($fields) ? $fields['size'] : 0;
+                $date = $fields['modification_time'];
+
+                $entries[] = new Entry(
+                    $fields['name'],
+                    match (true) {
+                        $this->isDirectory($fields) => Entry::TYPE_DIRECTORY,
+                        in_array($fields['type'], [self::TYPE_HARD_LINK, self::TYPE_SYMBOLIC_LINK], true) => Entry::TYPE_LINK,
+                        default => Entry::TYPE_FILE,
+                    },
+                    $size,
+                    $size,
+                    null === $date ? null : (new \DateTimeImmutable())->setTimestamp($date)
+                );
             }
+        } finally {
+            fclose($fileHandler);
         }
+
+        return $entries;
     }
 
     /**
@@ -488,12 +603,22 @@ class TarExtractor extends AbstractMethod
         }
     }
 
-    protected function doExtractFile(string $location, string $contents): void
+    protected function doExtractFile(string $location, $fileHandler, int $size, string $filename): void
     {
+        $this->guard?->addBytes($size);
         $this->prepareLocation($location);
 
-        if (false === file_put_contents($location, $contents)) {
+        $destination = fopen($location, 'wb');
+        if (false === $destination) {
             throw new \RuntimeException(sprintf('Failed to write "%s"', $location));
+        }
+
+        try {
+            if ($size > 0 && $size !== stream_copy_to_stream($fileHandler, $destination, $size)) {
+                throw new Exception\IO\Input\FileCorruptedException($filename);
+            }
+        } finally {
+            fclose($destination);
         }
     }
 

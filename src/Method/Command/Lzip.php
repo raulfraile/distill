@@ -32,12 +32,8 @@ class Lzip extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $copiedFile = $target.DIRECTORY_SEPARATOR.basename($file);
-        $this->getFilesystem()->copy($file, $copiedFile);
-
-        $command = sprintf("lzip -d %s", escapeshellarg($copiedFile));
-
-        $exitCode = $this->executeCommand($command);
+        $filename = pathinfo($file, PATHINFO_FILENAME);
+        $exitCode = $this->executeDecompressor('lzip -dc', $file, $target.DIRECTORY_SEPARATOR.$filename);
 
         if ($exitCode > 0) {
             throw new FileCorruptedException($file);

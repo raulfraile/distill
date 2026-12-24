@@ -32,8 +32,8 @@ class Ar extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $command = sprintf("cd %s && ar -x %s", escapeshellarg($target), escapeshellarg($file));
-        $exitCode = $this->executeCommand($command);
+        $command = 'ar -x '.escapeshellarg($file);
+        $exitCode = $this->executeCommand($command, $output, $target);
 
         if ($exitCode > 0) {
             throw new FileCorruptedException($file);
