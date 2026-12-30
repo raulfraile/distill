@@ -2,6 +2,10 @@
 
 See the [upgrade notes](UPGRADE.md) for the changes that may affect your code.
 
+## 1.2.0 (unreleased)
+
+- Added `read()` and `readStream()`, to read a single file without extracting the others
+
 ## 1.1.4 (2026-12-30)
 
 This version fixes several security problems. Updating is recommended, mainly if you extract files from other people.

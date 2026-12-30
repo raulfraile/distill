@@ -153,6 +153,78 @@ class Distill
     }
 
     /**
+     * Reads a single file of a compressed file, without extracting the others. Use readStream() if it may be big.
+     * @param string               $source  Compressed file.
+     * @param string               $name    Name of the file, as in listEntries(). It is not a pattern.
+     * @param FormatInterface|null $format  Format, NULL to guess it.
+     * @param ExtractOptions|null  $options Options. The maximum number of files is ignored.
+     *
+     * @throws Exception\IO\Input\ChecksumException
+     * @throws Exception\IO\Input\EntryNotFoundException
+     * @throws Exception\IO\Input\FileCorruptedException
+     * @throws Exception\IO\Input\FileEmptyException
+     * @throws Exception\IO\Input\FileFormatNotSupportedException
+     * @throws Exception\IO\Input\FileNotFoundException
+     * @throws Exception\IO\Input\FileNotReadableException
+     * @throws Exception\IO\Input\FileUnknownFormatException
+     * @throws Exception\IO\Input\LimitExceededException
+     * @throws Exception\IO\Input\PasswordException
+     * @throws Exception\Method\OperationNotSupportedException There is no available method to select a file.
+     *
+     * @return string Contents of the file.
+     */
+    public function read(
+        string $source,
+        string $name,
+        ?FormatInterface $format = null,
+        ?ExtractOptions $options = null
+    ): string {
+        $stream = $this->readStream($source, $name, $format, $options);
+
+        try {
+            $contents = stream_get_contents($stream);
+        } finally {
+            fclose($stream);
+        }
+
+        return false === $contents ? throw new \RuntimeException('Failed to read the extracted file') : $contents;
+    }
+
+    /**
+     * Opens a single file of a compressed file, without extracting the others. The contents are not kept in memory.
+     * @param string               $source  Compressed file.
+     * @param string               $name    Name of the file, as in listEntries(). It is not a pattern.
+     * @param FormatInterface|null $format  Format, NULL to guess it.
+     * @param ExtractOptions|null  $options Options. The maximum number of files is ignored.
+     *
+     * @throws Exception\IO\Input\ChecksumException
+     * @throws Exception\IO\Input\EntryNotFoundException
+     * @throws Exception\IO\Input\FileCorruptedException
+     * @throws Exception\IO\Input\FileEmptyException
+     * @throws Exception\IO\Input\FileFormatNotSupportedException
+     * @throws Exception\IO\Input\FileNotFoundException
+     * @throws Exception\IO\Input\FileNotReadableException
+     * @throws Exception\IO\Input\FileUnknownFormatException
+     * @throws Exception\IO\Input\LimitExceededException
+     * @throws Exception\IO\Input\PasswordException
+     * @throws Exception\Method\OperationNotSupportedException There is no available method to select a file.
+     *
+     * @return resource Stream to read the file. There is nothing to delete after closing it.
+     */
+    public function readStream(
+        string $source,
+        string $name,
+        ?FormatInterface $format = null,
+        ?ExtractOptions $options = null
+    ) {
+        $entryOptions = ($options ?? new ExtractOptions())->forEntry($name);
+        $this->checkChecksum($source, $options);
+        [$formatChain, $isDetected] = $this->getFormatChain($source, $format);
+
+        return $this->container->createExtractor()->openEntry($source, $name, $formatChain, $isDetected, $entryOptions);
+    }
+
+    /**
      * Checks that a file is the expected one. This is done before reading its contents for anything else.
      * @param string              $source  Compressed file.
      * @param ExtractOptions|null $options Options.

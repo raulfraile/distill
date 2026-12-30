@@ -9,7 +9,6 @@ use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\LimitExceededException;
 use Distill\ExtractOptions;
 use Distill\Format;
-use Distill\Method;
 use Distill\Method\Native\TarExtractor;
 
 class SecurityTest extends TestCase
@@ -56,9 +55,9 @@ class SecurityTest extends TestCase
      */
     public function testNamesWithInvalidCharacters()
     {
-        $this->createFile('source/file.tar', $this->createTar(['wrong' => 'wrong']));
+        $this->createFile('source/file.tar', $this->createTarContents(['wrong' => 'wrong']));
         $file = $this->getTemporaryPath()."/source/file\xe9.tar";
-        if (false === @file_put_contents($file, $this->createTar(['right' => 'right'])) || !in_array("file\xe9.tar", scandir(dirname($file)), true)) {
+        if (false === @file_put_contents($file, $this->createTarContents(['right' => 'right'])) || !in_array("file\xe9.tar", scandir(dirname($file)), true)) {
             $this->markTestSkipped('The file system does not support this name');
         }
 
@@ -82,7 +81,7 @@ class SecurityTest extends TestCase
         $files = [];
         foreach ($names as $i => $name) {
             $this->assertFalse($options->matches($name), $name);
-            $files[] = $this->createFile($i.'.tar', $this->createTar(['ok' => 'ok', $name => 'evil']));
+            $files[] = $this->createFile($i.'.tar', $this->createTarContents(['ok' => 'ok', $name => 'evil']));
 
             if (extension_loaded('zip') && !str_ends_with($name, '/')) {
                 $zip = new \ZipArchive();
@@ -163,7 +162,7 @@ class SecurityTest extends TestCase
      */
     public function testListsAreLimited()
     {
-        $file = $this->createFile('data.tar', $this->createTar(array_fill_keys(array_map(fn(int $i): string => 'file'.$i, range(1, 500)), '')));
+        $file = $this->createFile('data.tar', $this->createTarContents(array_fill_keys(array_map(fn(int $i): string => 'file'.$i, range(1, 500)), '')));
         $options = new ExtractOptions(maxFiles: 10);
 
         foreach ($this->getDistills('tar') as $name => $distill) {
@@ -228,7 +227,7 @@ class SecurityTest extends TestCase
         symlink($this->getTemporaryPath().'/real', $this->target);
 
         foreach (['.', './', '/', 'a'] as $name) {
-            $tar = $this->createTar([$name => null], $this->getTemporaryPath().'/outside').$this->createTar(['evil' => 'evil']);
+            $tar = $this->createTarContents([$name => null], $this->getTemporaryPath().'/outside').$this->createTarContents(['evil' => 'evil']);
             try {
                 (new TarExtractor())->extract($this->createFile('data.tar', $tar), $this->target, new Format\Simple\Tar());
             } catch (FileCorruptedException) {
@@ -236,51 +235,5 @@ class SecurityTest extends TestCase
             $this->assertSame($this->getTemporaryPath().'/real', readlink($this->target), $name);
             $this->assertSame(['.', '..', 'file'], scandir($this->getTemporaryPath().'/outside'), $name);
         }
-    }
-
-    /**
-     * Gets an object for each method that supports a format, with only that method.
-     *
-     * @return Distill[]
-     */
-    private function getDistills(string $extension): array
-    {
-        $class = 'Distill\\Format\\Simple\\'.('7z' === $extension ? 'X7z' : ucfirst($extension));
-        $format = new $class();
-        $distills = [];
-        foreach ($this->allMethods as $method) {
-            if (!$method->isSupported() || $method instanceof Method\Command\Unshar) {
-                continue;
-            }
-
-            $distill = new Distill();
-            foreach ($this->allMethods as $other) {
-                if ($other->getName() !== $method->getName()) {
-                    $distill->disableMethod($other->getName());
-                }
-            }
-            if ($method->isFormatSupported($format)) {
-                $distills[$method->getName()] = $distill;
-            }
-        }
-
-        return $distills;
-    }
-
-    /**
-     * Creates a tar file with files, or links if the contents are null.
-     */
-    private function createTar(array $files, string $link = ''): string
-    {
-        $tar = '';
-        foreach ($files as $name => $contents) {
-            $header = str_pad($name, 100, "\0")."0000644\0"."0000000\0"."0000000\0".sprintf('%011o', strlen((string) $contents))."\0"
-                .sprintf('%011o', 1000000000)."\0".'        '.(null === $contents ? '2' : '0').str_pad(null === $contents ? $link : '', 100, "\0")."ustar\0"."00";
-            $header = str_pad($header, 512, "\0");
-            $header = substr_replace($header, sprintf('%06o', array_sum(unpack('C*', $header)))."\0 ", 148, 8);
-            $tar .= $header.str_pad((string) $contents, 512 * (int) ceil(strlen((string) $contents) / 512), "\0");
-        }
-
-        return $tar.('' === $link ? str_repeat("\0", 1024) : '');
     }
 }
