@@ -5,5 +5,5 @@
 ## Checklist
 
 - [ ] I have added or updated the tests
-- [ ] `vendor/bin/phpunit` passes
+- [ ] `composer test`, `composer analyse` and `composer cs` pass
 - [ ] I have updated the documentation and `CHANGELOG.md`, if needed

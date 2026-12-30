@@ -1,0 +1,6 @@
+parameters:
+    level: 6
+    # The types of the documentation are not checked by PHP
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src

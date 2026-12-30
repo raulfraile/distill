@@ -183,7 +183,7 @@ class Distill
      * @param string               $source Compressed file.
      * @param FormatInterface|null $format Format, NULL to guess it.
      *
-     * @return array Format chain, and whether it was detected from the contents.
+     * @return array{0: Format\FormatChainInterface, 1: bool} Format chain, and whether it was detected from the contents.
      */
     protected function getFormatChain(string $source, ?FormatInterface $format): array
     {
@@ -222,7 +222,7 @@ class Distill
      *
      * @throws Exception\IO\Input\FileUnknownFormatException
      *
-     * @return array Format chain, and whether it was detected from the contents.
+     * @return array{0: Format\FormatChainInterface, 1: bool} Format chain, and whether it was detected from the contents.
      */
     protected function guessFormatChain(string $source): array
     {

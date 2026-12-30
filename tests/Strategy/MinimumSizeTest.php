@@ -36,7 +36,7 @@ class MinimumSizeTest extends TestCase
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
         $this->assertEquals('test.tgz', $preferredFiles[0]->getPath());
 
-        array_reverse($files);
+        $files = array_reverse($files);
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
@@ -54,7 +54,7 @@ class MinimumSizeTest extends TestCase
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
 
-        array_reverse($files);
+        $files = array_reverse($files);
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);

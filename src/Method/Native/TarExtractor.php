@@ -95,7 +95,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
      *
      * @throws Exception\IO\Input\FileCorruptedException
      *
-     * @return array
+     * @return array<string, mixed>
      */
     protected function readBlockHeader($fileHandler, string $filename): array
     {
@@ -192,13 +192,13 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
     /**
      * Applies the values of the pax headers to a member. An empty value means that the header is ignored.
-     * @param array    $fields   Member fields.
+     * @param array<string, mixed>    $fields   Member fields.
      * @param string[] $records  Pax records.
      * @param string   $filename Archive file name.
      *
      * @throws Exception\IO\Input\FileCorruptedException
      *
-     * @return array Member fields.
+     * @return array<string, mixed> Member fields.
      */
     protected function applyPaxRecords(array $fields, array $records, string $filename): array
     {
@@ -539,7 +539,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
     /**
      * Checks whether there is data after the header of a member.
-     * @param array $fields Fields of the member.
+     * @param array<string, mixed> $fields Fields of the member.
      *
      * @return bool
      */
@@ -556,7 +556,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
     /**
      * Checks whether a member is a directory.
-     * @param array $fields Fields of the member.
+     * @param array<string, mixed> $fields Fields of the member.
      *
      * @return bool
      */
@@ -660,6 +660,9 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
         }
     }
 
+    /**
+     * @param resource $fileHandler File handler.
+     */
     protected function doExtractFile(string $location, $fileHandler, int $size, string $filename): void
     {
         $this->guard?->addBytes($size);
@@ -682,7 +685,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     /**
      * Restores the permissions, limited by the umask, and the modification date.
      * @param string $location Location of a file or directory.
-     * @param array  $fields   Member fields.
+     * @param array<string, mixed>  $fields   Member fields.
      */
     protected function restoreAttributes(string $location, array $fields): void
     {
@@ -726,6 +729,9 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
         }
     }
 
+    /**
+     * @param array<string, mixed> $fields Member fields.
+     */
     protected function doExtractSymLink(string $location, array $fields): void
     {
         $this->prepareLocation($location);

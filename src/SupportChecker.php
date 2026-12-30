@@ -79,7 +79,7 @@ class SupportChecker implements SupportCheckerInterface
                 }
             }
 
-            $supported = $supported || ($supportedSubformats === $subformatsCount);
+            $supported = $supportedSubformats === $subformatsCount;
         }
 
         return $supported;

@@ -97,7 +97,7 @@ class FormatGuesser implements FormatGuesserInterface
 
         // normalize
         foreach ($this->composedExtensions as $composedExtension => $canonicalExtension) {
-            $basename = preg_replace('/\.'.preg_quote($composedExtension).'(\.|$)/', '.'.$canonicalExtension.'\\1', $basename);
+            $basename = preg_replace('/\.'.preg_quote($composedExtension, '/').'(\.|$)/', '.'.$canonicalExtension.'\\1', $basename);
         }
 
         $extensions = explode('.', $basename);

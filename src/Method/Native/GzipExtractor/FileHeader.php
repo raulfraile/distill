@@ -27,6 +27,9 @@ class FileHeader
     const FLAGS_NAME = 0x08;
     const FLAGS_COMMENT = 0x10;
 
+    /**
+     * @var int[]
+     */
     protected array $reservedFlags = [0x20, 0x40, 0x80];
 
     /**
@@ -78,7 +81,7 @@ class FileHeader
     protected ?string $comment = null;
 
     /**
-     * @var array
+     * @var array<int, mixed>|null
      */
     protected ?array $extraSubfields = null;
 
@@ -102,6 +105,9 @@ class FileHeader
         }
     }
 
+    /**
+     * @param resource $fileHandler File handler.
+     */
     private static function readHeader(string $filename, $fileHandler): self
     {
         $header = new FileHeader();
@@ -431,7 +437,7 @@ class FileHeader
     /**
      * Gets the extra subfields (SI1 and SI2).
      *
-     * @return array Extra subfields.
+     * @return array<int, mixed>|null Extra subfields.
      */
     public function getExtraSubfields(): ?array
     {

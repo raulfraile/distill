@@ -1,0 +1,13 @@
+includes:
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+
+parameters:
+    level: 3
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - tests
+    ignoreErrors:
+        # The property of the parent class has the type of the interface
+        -
+            identifier: method.notFound
+            path: tests/Method/Command/BsdtarTest.php

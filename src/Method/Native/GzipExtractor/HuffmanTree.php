@@ -29,13 +29,13 @@ class HuffmanTree
 
     /**
      * Values.
-     * @var array
+     * @var int[]
      */
     protected array $values = [];
 
     /**
      * Builds the Huffman tree from code lengths.
-     * @param array $lengths Code lengths.
+     * @param int[] $lengths Code lengths.
      *
      * @static
      *
@@ -190,7 +190,7 @@ class HuffmanTree
     /**
      * Gets the values.
      *
-     * @return array Values.
+     * @return int[] Values.
      */
     public function getValues(): array
     {
@@ -199,7 +199,7 @@ class HuffmanTree
 
     /**
      * Sets the values.
-     * @param array $values Values.
+     * @param int[] $values Values.
      *
      * @return $this
      */

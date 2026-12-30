@@ -72,7 +72,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
 
         $binaryPath = $output[0];
 
-        return 0 === $code;
+        return true;
     }
 
     /**
@@ -154,7 +154,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     /**
      * Executes a command.
      * @param string|string[] $command   Command. A list is executed without a shell.
-     * @param array           $output    Command output lines.
+     * @param string[]|null   $output    Command output lines.
      * @param string|null     $directory Working directory.
      *
      * @return int Exit code.
@@ -177,7 +177,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      * No file can exceed the maximum size, except on Windows, but several files together may do it for a moment, as
      * they are checked periodically.
      * @param string|string[] $command   Command
-     * @param string[]        $output    Output
+     * @param string[]|null   $output    Output
      * @param string|null     $directory Working directory
      *
      * @return int Exit code.
@@ -195,6 +195,9 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
 
         // on Windows it is not possible to read from a pipe without waiting
         $outputFile = $this->isWindows() ? tmpfile() : null;
+        if (false === $outputFile) {
+            throw new \RuntimeException('Failed to create a temporary file');
+        }
         $process = proc_open(
             $command,
             [$this->getInputDescriptor($this->input), $outputFile ?? ['pipe', 'w'], ['redirect', 1]],
@@ -283,7 +286,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      * Gets the descriptor for the input of a process.
      * @param string|null $input Input, NULL if there is not any.
      *
-     * @return string[]
+     * @return list<string>
      */
     private function getInputDescriptor(#[\SensitiveParameter] ?string $input): array
     {
@@ -346,7 +349,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      * @param string|string[] $command Command
      * @param string|null     $input   Input
      *
-     * @return array Exit code, file handler of the output, and error output.
+     * @return array{0: int, 1: resource, 2: string} Exit code, file handler of the output, and error output.
      */
     protected function captureToFile(string|array $command, #[\SensitiveParameter] ?string $input = null): array
     {

@@ -50,7 +50,7 @@ class UncompressionSpeedTest extends TestCase
         $this->assertInstanceOf('\\Distill\\Format\\Simple\\Zip', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
         $this->assertEquals('test.zip', $preferredFiles[0]->getPath());
 
-        array_reverse($files);
+        $files = array_reverse($files);
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, [$methodMock]);
         $this->assertInstanceOf('\\Distill\\Format\\Simple\\Zip', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
@@ -80,7 +80,7 @@ class UncompressionSpeedTest extends TestCase
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, [$methodMock]);
         $this->assertInstanceOf('\\Distill\\Format\\Simple\\Zip', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
 
-        array_reverse($files);
+        $files = array_reverse($files);
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, [$methodMock]);
         $this->assertInstanceOf('\\Distill\\Format\\Simple\\Zip', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);

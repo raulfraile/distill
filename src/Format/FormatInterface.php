@@ -49,14 +49,14 @@ interface FormatInterface
     /**
      * Gets the list of extensions associated to the format.
      *
-     * @return array List of extensions
+     * @return string[] List of extensions
      */
     public function getExtensions(): array;
 
     /**
      * Gets the list of samples that methods can used to test its support.
      *
-     * @return array List of samples
+     * @return string[] List of samples
      */
     public static function getSamples(): array;
 }
