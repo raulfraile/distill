@@ -200,6 +200,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
         }
         $process = proc_open(
             $command,
+            // @phpstan-ignore argument.type (it does not know the redirections)
             [$this->getInputDescriptor($this->input), $outputFile ?? ['pipe', 'w'], ['redirect', 1]],
             $pipes,
             $directory

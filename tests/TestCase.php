@@ -167,10 +167,6 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             $keys[$key] = $content;
         }
 
-        if (empty($keys)) {
-            return false;
-        }
-
         $directoryIterator = new \RecursiveDirectoryIterator($directory, \FilesystemIterator::CURRENT_AS_FILEINFO | \FilesystemIterator::SKIP_DOTS);
 
         $objects = new \RecursiveIteratorIterator($directoryIterator, \RecursiveIteratorIterator::SELF_FIRST);
