@@ -55,6 +55,7 @@ There are some differences with other systems:
   filtered.
 * `modificationDate` is `null` for the entries listed by `7z` or `unrar`.
 * Files that contain symbolic links may fail, as Windows restricts who can create them.
+* Files whose names have characters that Windows does not allow, such as `?` or `*`, cannot be extracted or read.
 
 ## Installation
 

@@ -17,12 +17,16 @@ use Distill\Distill;
 use Distill\Exception\InvalidArgumentException;
 use Distill\Exception\IO\Input\ChecksumException;
 use Distill\Exception\IO\Input\EntryNotFoundException;
+use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\FileFormatNotSupportedException;
 use Distill\Exception\IO\Input\LimitExceededException;
 use Distill\Exception\IO\Input\PasswordException;
 use Distill\Exception\Method\OperationNotSupportedException;
 use Distill\ExtractOptions;
+use Distill\Format\Simple\Rar;
 use Distill\Format\Simple\Zip;
+use Distill\Method\Command\Unrar;
+use Distill\Method\Command\X7Zip;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class ReadTest extends TestCase
@@ -105,9 +109,9 @@ class ReadTest extends TestCase
 
     public function testNamesAreNotPatterns()
     {
-        $names = ['a.txt', 'b?.txt', '[a].txt', 'with space.txt', 'ñandú.txt', 'dir/a.txt', '0'];
+        $names = ['a.txt', '[a].txt', 'with space.txt', 'ñandú.txt', 'dir/a.txt', '0'];
         if ('\\' !== DIRECTORY_SEPARATOR) {
-            array_push($names, '*.txt', ' first', 'last ', '@list', '"quoted"', '-rf');
+            array_push($names, 'b?.txt', '*.txt', ' first', 'last ', '@list', '"quoted"', '-rf');
         }
         $files = [
             'tar' => $this->createFile('names.tar', $this->createTarContents(array_combine($names, $names))),
@@ -173,11 +177,14 @@ class ReadTest extends TestCase
             .$this->createTarContents(['directory/secret' => 'inside']));
 
         foreach ($this->getDistills('tar') + ['all' => new Distill()] as $method => $distill) {
-            $this->assertNotFound($distill, $file, 'link');
             try {
+                $this->assertNotFound($distill, $file, 'link');
                 $this->assertNotSame('secret', $distill->read($file, 'directory/secret'), $method);
             } catch (EntryNotFoundException|OperationNotSupportedException) {
                 // rejected
+            } catch (FileCorruptedException $e) {
+                // 7-Zip rejects the whole file on Windows
+                $this->assertSame('\\', DIRECTORY_SEPARATOR, $method.' '.$e->getMessage());
             }
         }
         $this->assertStringEqualsFile($secret, 'secret');
@@ -259,6 +266,11 @@ class ReadTest extends TestCase
                 $this->fail($extension);
             } catch (FileFormatNotSupportedException) {
                 continue;
+            } catch (FileCorruptedException $e) {
+                // bsdtar does not support passwords, and it may be the only command for rar files
+                $this->assertSame('rar', $extension, $e->getMessage());
+                $this->assertFalse((new Unrar())->isSupported());
+                $this->assertFalse((new X7Zip())->isSupported() && (new X7Zip())->isFormatSupported(new Rar()));
             } catch (PasswordException $e) {
                 $this->assertTrue($e->isMissing(), $extension);
                 $this->assertSame($file, $e->getFilename());
