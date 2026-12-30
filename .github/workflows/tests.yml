@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new commit in a pull request cancels its previous run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   phpunit:
     name: PHP ${{ matrix.php }} (${{ matrix.dependencies }})
@@ -23,12 +28,14 @@ jobs:
             dependencies: 'lowest'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install archive tools
         run: sudo apt-get update && sudo apt-get install -y unzip unrar 7zip cabextract gcab cpio zstd lzip libarchive-tools
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: bz2, phar, zip, zlib
@@ -36,7 +43,9 @@ jobs:
 
       - run: composer validate --strict
 
-      - run: composer update --no-interaction --no-progress ${{ matrix.dependencies == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
+      - run: composer update --no-interaction --no-progress $OPTIONS
+        env:
+          OPTIONS: ${{ matrix.dependencies == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
 
       - run: vendor/bin/phpunit
 
@@ -50,13 +59,15 @@ jobs:
         php: ['8.2', '8.6']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # 7zip is already installed
       - name: Install WinRAR
         run: choco install winrar --yes --no-progress
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: bz2, phar, zip, zlib
@@ -79,9 +90,11 @@ jobs:
         php: ['8.2', '8.6']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: bz2, phar, zip, zlib

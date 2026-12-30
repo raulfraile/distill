@@ -67,6 +67,18 @@ $distill = new Distill();
 $distill->extract(__DIR__ . '/../tests/Resources/files/file_ok.zip', __DIR__ . '/extract');
 ```
 
+## Files from other people
+
+Extracting files that you do not trust is always a risk. To reduce it:
+
+* Update Distill, and the commands and extensions that it uses.
+* Set [limits](#limits), as a small file can fill the disk.
+* Extract each file to a new and empty directory, outside the public directory of your web server.
+* Disable the formats that you do not need with `disableFormat()`.
+* Never enable `shar` files, and do not run PHP as root.
+
+See the [security policy](https://github.com/raulfraile/distill/blob/main/SECURITY.md) to report a vulnerability.
+
 ## Limits
 
 A small file can fill the disk when it is extracted. If the files come from someone else, set some limits:

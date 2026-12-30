@@ -35,9 +35,6 @@
         "ext-zlib": "Allows to uncompress gzip files using the zlib functions",
         "pear/archive_tar": "Allows to uncompress tar files using Archive_Tar"
     },
-    "archive": {
-        "exclude": ["/tests", "/examples", "/.github", "/CONTRIBUTING.md"]
-    },
     "support": {
         "issues": "https://github.com/raulfraile/distill/issues"
     },
