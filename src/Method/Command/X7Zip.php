@@ -27,12 +27,12 @@ use Distill\Method\MethodInterface;
  */
 class X7Zip extends AbstractCommandMethod implements ListMethodInterface
 {
-    const EXIT_CODE_OK = 0;
-    const EXIT_CODE_WARNING = 1;
-    const EXIT_CODE_FATAL_ERROR = 2;
-    const EXIT_CODE_BAD_COMMAND_LINE_ARGUMENTS = 7;
-    const EXIT_CODE_NOT_ENOUGH_MEMORY = 8;
-    const EXIT_CODE_PROCESS_STOPPED = 255;
+    public const EXIT_CODE_OK = 0;
+    public const EXIT_CODE_WARNING = 1;
+    public const EXIT_CODE_FATAL_ERROR = 2;
+    public const EXIT_CODE_BAD_COMMAND_LINE_ARGUMENTS = 7;
+    public const EXIT_CODE_NOT_ENOUGH_MEMORY = 8;
+    public const EXIT_CODE_PROCESS_STOPPED = 255;
 
     /**
      * Patterns to look for each format, by name and main extension, in the list that the command prints.
@@ -258,7 +258,8 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
     public function listEntries(
         string $file,
         Format\FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array {
         [$exitCode, $list, $errors] = $this->captureToFile(
             $this->createCommand($this->command, ['l', '-slt', '-ba', '-sccUTF-8', ...(null === $password ? ['-p'] : []), $file]),

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Strategy;
 
 use Distill\File;
@@ -7,7 +9,7 @@ use Distill\Format;
 use Distill\Method\MethodInterface;
 use Distill\Strategy\UncompressionSpeed;
 use Distill\Tests\TestCase;
-use \Mockery as m;
+use Mockery as m;
 
 class UncompressionSpeedTest extends TestCase
 {
@@ -31,7 +33,7 @@ class UncompressionSpeedTest extends TestCase
     {
         $files = [
             new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
-            new File('test.phar', new Format\FormatChain([new Format\Simple\Phar()]))
+            new File('test.phar', new Format\FormatChain([new Format\Simple\Phar()])),
         ];
 
         $methodMock = m::mock('Distill\Method\MethodInterface');
@@ -62,7 +64,7 @@ class UncompressionSpeedTest extends TestCase
         $files = [
             new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
             new File('test.phar', new Format\FormatChain([new Format\Simple\Phar()])),
-            new File('test.ph', new Format\FormatChain([new Format\Simple\Phar()]))
+            new File('test.ph', new Format\FormatChain([new Format\Simple\Phar()])),
         ];
 
         $methodMock = m::mock('Distill\Method\MethodInterface');

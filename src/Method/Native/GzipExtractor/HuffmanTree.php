@@ -75,7 +75,7 @@ class HuffmanTree
         $nextCode = [];
         $blCount[0] = 0;
         for ($bits = 1; $bits <= $maxBitLength; $bits++) {
-            $code = ($code + $blCount[$bits-1]) << 1;
+            $code = ($code + $blCount[$bits - 1]) << 1;
             $nextCode[$bits] = $code;
         }
 

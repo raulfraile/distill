@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Format\Simple;
 
 use Distill\Format\Simple\Rar;

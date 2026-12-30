@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Extension;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
-use Distill\Method;
 use Distill\Format;
+use Distill\Method;
 use Distill\Tests\Method\AbstractMethodTestCase;
 
 class ZlibTest extends AbstractMethodTestCase

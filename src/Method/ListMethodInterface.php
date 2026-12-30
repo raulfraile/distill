@@ -34,6 +34,7 @@ interface ListMethodInterface extends MethodInterface
     public function listEntries(
         string $file,
         FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array;
 }

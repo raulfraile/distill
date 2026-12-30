@@ -48,7 +48,7 @@ class Dmg extends AbstractFormat
     public static function getSamples(): array
     {
         return [
-            self::SAMPLE_REGULAR => self::getSampleFullPath('file.dmg')
+            self::SAMPLE_REGULAR => self::getSampleFullPath('file.dmg'),
         ];
     }
 }

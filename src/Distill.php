@@ -14,10 +14,10 @@ declare(strict_types=1);
 namespace Distill;
 
 use Distill\Exception\IO\Output\TargetDirectoryNotWritableException;
+use Distill\Extractor\Util\Filesystem;
 use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
-use Distill\Extractor\Util\Filesystem;
 
 class Distill
 {

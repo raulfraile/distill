@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Extractor\Util;
 
 use Distill\Tests\TestCase;
@@ -23,7 +25,7 @@ class FilesystemTest extends TestCase
 
     public function testReadOnlyFilesAreRemoved()
     {
-        chmod($this->createFile('directory/file', 'content'), 0444);
+        chmod($this->createFile('directory/file', 'content'), 0o444);
 
         $this->assertTrue($this->filesystem->remove($this->getTemporaryPath().'/directory'));
         $this->assertDirectoryDoesNotExist($this->getTemporaryPath().'/directory');
@@ -40,7 +42,7 @@ class FilesystemTest extends TestCase
     {
         $this->skipOnWindows('there are not Unix permissions');
 
-        chmod($this->createFile('source/sub/script.sh', 'content'), 0755);
+        chmod($this->createFile('source/sub/script.sh', 'content'), 0o755);
         touch($this->getTemporaryPath().'/source/sub/script.sh', 1000000000);
         touch($this->getTemporaryPath().'/source/sub', 1100000000);
         symlink('sub/script.sh', $this->getTemporaryPath().'/source/link');
@@ -49,7 +51,7 @@ class FilesystemTest extends TestCase
         $this->filesystem->copyDirectory($this->getTemporaryPath().'/source', $target);
 
         $this->assertStringEqualsFile($target.'/sub/script.sh', 'content');
-        $this->assertSame(0755, fileperms($target.'/sub/script.sh') & 0777);
+        $this->assertSame(0o755, fileperms($target.'/sub/script.sh') & 0o777);
         $this->assertSame(1000000000, filemtime($target.'/sub/script.sh'));
         $this->assertSame(1100000000, filemtime($target.'/sub'));
         $this->assertSame('sub/script.sh', readlink($target.'/link'));

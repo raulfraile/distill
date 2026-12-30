@@ -115,7 +115,8 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
     public function listEntries(
         string $file,
         Format\FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array {
         $archive = $this->open($file) ?? throw new Exception\IO\Input\FileCorruptedException($file);
 
@@ -128,7 +129,7 @@ class Zip extends AbstractMethod implements ListMethodInterface, OptionsMethodIn
 
             $type = str_ends_with($stat['name'], '/') ? Entry::TYPE_DIRECTORY : Entry::TYPE_FILE;
             if ($archive->getExternalAttributesIndex($i, $system, $attributes)
-                && \ZipArchive::OPSYS_UNIX === $system && 0120000 === (($attributes >> 16) & 0170000)) {
+                && \ZipArchive::OPSYS_UNIX === $system && 0o120000 === (($attributes >> 16) & 0o170000)) {
                 $type = Entry::TYPE_LINK;
             }
 

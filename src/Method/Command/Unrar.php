@@ -104,7 +104,8 @@ class Unrar extends AbstractCommandMethod implements ListMethodInterface
     public function listEntries(
         string $file,
         Format\FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array {
         [$exitCode, $list, $errors] = $this->captureToFile(
             $this->createCommand('unrar', ['lt', '-scfr', null === $password ? '-p-' : '-p', $file]),

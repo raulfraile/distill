@@ -49,7 +49,7 @@ class Zlib extends AbstractMethod implements OptionsMethodInterface
         $source = gzopen($file, 'rb');
 
         $this->getFilesystem()->mkdir($target);
-        $destination = fopen($target . DIRECTORY_SEPARATOR . $originalFilename, 'w');
+        $destination = fopen($target.DIRECTORY_SEPARATOR.$originalFilename, 'w');
 
         $bytes = $this->copyStream($source, $destination);
 

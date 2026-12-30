@@ -23,9 +23,9 @@ use Distill\Format;
  */
 class GnuTar extends AbstractCommandMethod
 {
-    const EXIT_CODE_OK = 0;
-    const EXIT_CODE_SOME_FILES_DIFFER = 1;
-    const EXIT_CODE_FATAL_ERROR = 2;
+    public const EXIT_CODE_OK = 0;
+    public const EXIT_CODE_SOME_FILES_DIFFER = 1;
+    public const EXIT_CODE_FATAL_ERROR = 2;
 
     /**
      * Option for each compression, and the commands that GNU tar can use to decompress it.

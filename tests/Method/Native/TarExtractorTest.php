@@ -1,17 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Native;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
-use Distill\Method;
 use Distill\Format;
+use Distill\Method;
 use Distill\Tests\Method\AbstractMethodTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class TarExtractorTest extends AbstractMethodTestCase
 {
     protected $validResources = [
-        'file_ok', 'file_ok_no_dirs', 'file_ok_empty_file', 'file_ok_links'
+        'file_ok', 'file_ok_no_dirs', 'file_ok_empty_file', 'file_ok_links',
     ];
 
     public function setUp(): void
@@ -238,11 +240,11 @@ class TarExtractorTest extends AbstractMethodTestCase
         $source = $this->getTemporaryPath().'/source';
         $target = $this->getTemporaryPath().'/target';
         $attributes = [
-            'dir/script.sh' => [0755, 1000000000],
-            'dir/private.txt' => [0600, 1100000000],
-            'dir/sub/read-only.txt' => [0444, 1200000000],
-            'dir/sub' => [0555, 1300000000],
-            'dir' => [0750, 1400000000],
+            'dir/script.sh' => [0o755, 1000000000],
+            'dir/private.txt' => [0o600, 1100000000],
+            'dir/sub/read-only.txt' => [0o444, 1200000000],
+            'dir/sub' => [0o555, 1300000000],
+            'dir' => [0o750, 1400000000],
         ];
         foreach ($attributes as $name => [$mode, $date]) {
             if (!str_ends_with($name, 'dir') && !str_ends_with($name, 'sub')) {
@@ -254,7 +256,7 @@ class TarExtractorTest extends AbstractMethodTestCase
             chmod($source.'/'.$name, $mode);
         }
 
-        $umask = umask(0022);
+        $umask = umask(0o022);
         try {
             $file = $this->getTemporaryPath().'/data.tar';
             exec(sprintf('tar --format=%s -cf %s -C %s . 2>&1', $format, escapeshellarg($file), escapeshellarg($source)), $output, $code);
@@ -264,14 +266,14 @@ class TarExtractorTest extends AbstractMethodTestCase
 
             clearstatcache();
             foreach ($attributes as $name => [$mode, $date]) {
-                $this->assertSame(decoct($mode), decoct(fileperms($target.'/'.$name) & 07777), $name);
+                $this->assertSame(decoct($mode), decoct(fileperms($target.'/'.$name) & 0o7777), $name);
                 $this->assertSame($date, filemtime($target.'/'.$name), $name);
             }
         } finally {
             umask($umask);
             // allow removing them
-            @chmod($source.'/dir/sub', 0755);
-            @chmod($target.'/dir/sub', 0755);
+            @chmod($source.'/dir/sub', 0o755);
+            @chmod($target.'/dir/sub', 0o755);
         }
     }
 
@@ -279,14 +281,14 @@ class TarExtractorTest extends AbstractMethodTestCase
     {
         $this->skipOnWindows('there are not Unix permissions');
 
-        $umask = umask(0077);
+        $umask = umask(0o077);
         try {
             $target = $this->extractMembers([['a', '0', '', 'content']]);
         } finally {
             umask($umask);
         }
 
-        $this->assertSame('600', decoct(fileperms($target.'/a') & 07777));
+        $this->assertSame('600', decoct(fileperms($target.'/a') & 0o7777));
     }
 
     public function testAttributesAreNotChangedThroughLinks()
@@ -294,13 +296,13 @@ class TarExtractorTest extends AbstractMethodTestCase
         $this->skipOnWindows('PHP cannot create links to missing or relative files');
 
         $outside = dirname($this->createFile('outside/file.txt', 'original'));
-        chmod($outside, 0700);
+        chmod($outside, 0o700);
         touch($outside, 1000000000);
 
         $this->extractMembers([['a', '2', '../outside', ''], ['a', '5', '', '']]);
 
         clearstatcache();
-        $this->assertSame('700', decoct(fileperms($outside) & 07777));
+        $this->assertSame('700', decoct(fileperms($outside) & 0o7777));
         $this->assertSame(1000000000, filemtime($outside));
     }
 

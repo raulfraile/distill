@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Strategy;
 
 use Distill\File;
@@ -28,7 +30,7 @@ class RandomTest extends TestCase
     public function testGetSameWhenHasOneElement()
     {
         $files = [
-            new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()]))
+            new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
         ];
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files);

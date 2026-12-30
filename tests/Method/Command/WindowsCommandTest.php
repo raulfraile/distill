@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Command;
 
 use Distill\Method\Command\Bsdtar;

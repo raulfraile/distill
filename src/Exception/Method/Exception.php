@@ -15,6 +15,4 @@ namespace Distill\Exception\Method;
 
 use Distill\Exception\ExceptionInterface as BaseExceptionInterface;
 
-class Exception extends \Exception implements BaseExceptionInterface, ExceptionInterface
-{
-}
+class Exception extends \Exception implements BaseExceptionInterface, ExceptionInterface {}

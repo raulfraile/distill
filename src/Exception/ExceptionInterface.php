@@ -18,6 +18,4 @@ namespace Distill\Exception;
  *
  * @api
  */
-interface ExceptionInterface
-{
-}
+interface ExceptionInterface {}

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
@@ -7,7 +9,6 @@ use Distill\Exception\Method\FormatNotSupportedInMethodException;
 use Distill\Format\FormatInterface;
 use Distill\Method\MethodInterface;
 use Distill\Tests\TestCase;
-use \Mockery as m;
 
 abstract class AbstractMethodTestCase extends TestCase
 {
@@ -107,7 +108,7 @@ abstract class AbstractMethodTestCase extends TestCase
         $target = $this->getTemporaryPath();
         $this->clearTemporaryPath();
 
-        $file = 'file_ok.' . $format->getExtensions()[0];
+        $file = 'file_ok.'.$format->getExtensions()[0];
 
         try {
             $this->extract($file, $target, $format);

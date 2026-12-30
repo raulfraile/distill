@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests;
 
 use Distill\File;
@@ -8,7 +10,6 @@ use Distill\Format;
 
 class FileTest extends TestCase
 {
-
     /**
      * @var FileInterface
      */

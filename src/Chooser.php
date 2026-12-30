@@ -69,8 +69,8 @@ class Chooser
         SupportCheckerInterface $supportChecker,
         ?StrategyInterface $strategy = null,
         ?FormatGuesserInterface $formatGuesser = null,
-        array $methods = [])
-    {
+        array $methods = []
+    ) {
         $this->strategy = $strategy;
         $this->formatGuesser = $formatGuesser;
         $this->supportChecker = $supportChecker;

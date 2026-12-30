@@ -20,6 +20,4 @@ use Distill\Exception\ExceptionInterface as BaseExceptionInterface;
  *
  * @api
  */
-interface ExceptionInterface extends BaseExceptionInterface
-{
-}
+interface ExceptionInterface extends BaseExceptionInterface {}

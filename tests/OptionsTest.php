@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests;
 
 use Distill\Distill;
@@ -97,9 +99,9 @@ class OptionsTest extends TestCase
 
         foreach ($files as $file) {
             foreach ([
-                fn () => $this->distill->extract($file, $this->target, null, $options),
-                fn () => $this->distill->extractWithoutRootDirectory($file, $this->target, null, $options),
-                fn () => $this->distill->listEntries($file, null, $options),
+                fn() => $this->distill->extract($file, $this->target, null, $options),
+                fn() => $this->distill->extractWithoutRootDirectory($file, $this->target, null, $options),
+                fn() => $this->distill->listEntries($file, null, $options),
             ] as $operation) {
                 try {
                     $operation();
@@ -329,11 +331,11 @@ class OptionsTest extends TestCase
         $file = $this->createFile('data.tar', $this->createTar('dir/', '', '5', '0000555').$this->createTar('dir/run.sh', 'echo', '0', '0000755'));
 
         $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(maxSize: 100)));
-        $this->assertSame(0555, fileperms($this->target.'/dir') & 0777);
-        $this->assertSame(0755, fileperms($this->target.'/dir/run.sh') & 0777);
+        $this->assertSame(0o555, fileperms($this->target.'/dir') & 0o777);
+        $this->assertSame(0o755, fileperms($this->target.'/dir/run.sh') & 0o777);
         $this->assertSame(1000000000, filemtime($this->target.'/dir'));
         $this->assertSame(1000000000, filemtime($this->target.'/dir/run.sh'));
-        chmod($this->target.'/dir', 0755);
+        chmod($this->target.'/dir', 0o755);
 
         // the temporary files must be deleted without permissions too
         try {
@@ -446,7 +448,7 @@ class OptionsTest extends TestCase
             }
 
             $tested++;
-            $entries = array_map(fn (Entry $entry): array => [
+            $entries = array_map(fn(Entry $entry): array => [
                 rtrim($entry->name, '/'),
                 $entry->type,
                 // 7zip uses the length of the path
@@ -621,7 +623,7 @@ class OptionsTest extends TestCase
         $this->assertTrue($this->distill->extract($file, $this->target, null, $options));
         $this->assertSame(['level2/4.txt', 'level2/level3/5.txt'], $this->findFiles($this->target));
 
-        $entries = array_map(fn (Entry $entry): string => ltrim($entry->name, './'), $this->distill->listEntries($file, null, $options));
+        $entries = array_map(fn(Entry $entry): string => ltrim($entry->name, './'), $this->distill->listEntries($file, null, $options));
         sort($entries);
         $this->assertSame(['level2/4.txt', 'level2/level3/5.txt'], $entries);
     }
@@ -746,7 +748,7 @@ class OptionsTest extends TestCase
                 // it does not support this encryption
                 $this->assertFalse($distill->extract($file, $this->target.'missing'));
             } else {
-                $this->assertPasswordError(true, $file, fn () => $distill->extract($file, $this->target.'missing'), $case);
+                $this->assertPasswordError(true, $file, fn() => $distill->extract($file, $this->target.'missing'), $case);
             }
 
             if (!$method instanceof ListMethodInterface) {
@@ -763,7 +765,7 @@ class OptionsTest extends TestCase
             $wrongOptions = new ExtractOptions(password: 'wrong');
             $target = $this->target.$case;
 
-            $this->assertPasswordError(false, $file, fn () => $distill->extract($file, $target, null, $wrongOptions), $case);
+            $this->assertPasswordError(false, $file, fn() => $distill->extract($file, $target, null, $wrongOptions), $case);
             $this->assertFileDoesNotExist($target);
 
             $this->assertTrue($distill->extract($file, $target, null, $options), $case);
@@ -776,12 +778,12 @@ class OptionsTest extends TestCase
 
             // list
             $entries = $distill->listEntries($file, null, $options);
-            $this->assertSame([['level2/4.txt', true]], array_map(fn (Entry $entry): array => [$entry->name, $entry->isEncrypted], $entries), $case);
+            $this->assertSame([['level2/4.txt', true]], array_map(fn(Entry $entry): array => [$entry->name, $entry->isEncrypted], $entries), $case);
             if ($isListable) {
                 $this->assertGreaterThanOrEqual(5, count($distill->listEntries($file)), $case);
             } else {
-                $this->assertPasswordError(true, $file, fn () => $distill->listEntries($file), $case);
-                $this->assertPasswordError(false, $file, fn () => $distill->listEntries($file, null, $wrongOptions), $case);
+                $this->assertPasswordError(true, $file, fn() => $distill->listEntries($file), $case);
+                $this->assertPasswordError(false, $file, fn() => $distill->listEntries($file, null, $wrongOptions), $case);
             }
         }
 
@@ -821,14 +823,14 @@ class OptionsTest extends TestCase
         $this->requireOptions(new Format\Simple\Zip());
         $file = $this->createFile('data.zip.gz', gzencode(file_get_contents($this->filesPath.'file_encrypted.zip')));
 
-        $this->assertPasswordError(true, $file, fn () => $this->distill->extract($file, $this->target));
+        $this->assertPasswordError(true, $file, fn() => $this->distill->extract($file, $this->target));
         $this->assertTrue($this->distill->extract($file, $this->target, null, new ExtractOptions(password: self::PASSWORD)));
         $this->assertStringEqualsFile($this->target.'/1.txt', "1.txt file\n");
     }
 
     public function testPasswordsAreNotVisibleInTheCommands()
     {
-        $method = new class() extends Method\Command\X7Zip {
+        $method = new class extends Method\Command\X7Zip {
             public array $commands = [];
 
             protected function executeCommand(string|array $command, & $output = null, ?string $directory = null): int
@@ -917,9 +919,9 @@ class OptionsTest extends TestCase
             return false;
         }
 
-        $methods = array_filter($this->getMethods(), fn (Method\MethodInterface $method): bool => $method->isSupported() && $method->isFormatSupported($format));
+        $methods = array_filter($this->getMethods(), fn(Method\MethodInterface $method): bool => $method->isSupported() && $method->isFormatSupported($format));
 
-        return [] === array_filter($methods, fn (Method\MethodInterface $method): bool => !$method instanceof Method\Command\Bsdtar);
+        return [] === array_filter($methods, fn(Method\MethodInterface $method): bool => !$method instanceof Method\Command\Bsdtar);
     }
 
     protected function requireList(Format\FormatInterface $format): void

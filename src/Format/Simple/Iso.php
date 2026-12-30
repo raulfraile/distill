@@ -48,7 +48,7 @@ class Iso extends AbstractFormat
     public static function getSamples(): array
     {
         return [
-            self::SAMPLE_REGULAR => self::getSampleFullPath('file.iso')
+            self::SAMPLE_REGULAR => self::getSampleFullPath('file.iso'),
         ];
     }
 }

@@ -1,11 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests;
 
 use Distill\Chooser;
-use Distill\File;
 use Distill\Format;
-use \Mockery as m;
+use Mockery as m;
 
 class ChooserTest extends TestCase
 {

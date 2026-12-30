@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Strategy;
 
 use Distill\File;
@@ -29,7 +31,7 @@ class MinimumSizeTest extends TestCase
     {
         $files = [
             new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
-            new File('test.tgz', new Format\FormatChain([new Format\Composed\TarGz()]))
+            new File('test.tgz', new Format\FormatChain([new Format\Composed\TarGz()])),
         ];
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
@@ -48,7 +50,7 @@ class MinimumSizeTest extends TestCase
         $files = [
             new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
             new File('test.tgz', new Format\FormatChain([new Format\Composed\TarGz()])),
-            new File('test.tar.gz', new Format\FormatChain([new Format\Composed\TarGz()]))
+            new File('test.tar.gz', new Format\FormatChain([new Format\Composed\TarGz()])),
         ];
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);

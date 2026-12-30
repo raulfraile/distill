@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests;
 
 use Distill\Distill;
@@ -110,28 +112,28 @@ class SecurityTest extends TestCase
     {
         $this->skipOnWindows('there are not Unix permissions');
         $directory = dirname($this->createFile('directory/setuid', 'program'));
-        chmod($directory.'/setuid', 06755);
+        chmod($directory.'/setuid', 0o6755);
         $this->createFile('directory/closed/setuid', 'program');
-        chmod($directory.'/closed/setuid', 04711);
+        chmod($directory.'/closed/setuid', 0o4711);
         $this->createFile('directory/closed/excluded', '');
-        chmod($directory.'/closed', 0500);
+        chmod($directory.'/closed', 0o500);
         touch($directory.'/closed', 1000000000);
         symlink('missing', $directory.'/link');
         if (function_exists('posix_mkfifo')) {
-            posix_mkfifo($directory.'/pipe', 0666);
+            posix_mkfifo($directory.'/pipe', 0o666);
         }
 
-        $this->filesystem->secureContents($directory, fn (string $name): bool => 'closed/excluded' === $name);
+        $this->filesystem->secureContents($directory, fn(string $name): bool => 'closed/excluded' === $name);
 
         clearstatcache();
         $files = array_values(array_diff(scandir($directory), ['.', '..']));
         $this->assertSame(['closed', 'link', 'setuid'], $files);
-        $this->assertSame(0755, fileperms($directory.'/setuid') & 07777);
-        $this->assertSame(0500, fileperms($directory.'/closed') & 07777);
+        $this->assertSame(0o755, fileperms($directory.'/setuid') & 0o7777);
+        $this->assertSame(0o500, fileperms($directory.'/closed') & 0o7777);
         $this->assertSame(1000000000, filemtime($directory.'/closed'));
         $this->assertSame(['.', '..', 'setuid'], scandir($directory.'/closed'));
-        $this->assertSame(0711, fileperms($directory.'/closed/setuid') & 07777);
-        chmod($directory.'/closed', 0700);
+        $this->assertSame(0o711, fileperms($directory.'/closed/setuid') & 0o7777);
+        chmod($directory.'/closed', 0o700);
     }
 
     /**
@@ -140,7 +142,7 @@ class SecurityTest extends TestCase
     public function testSetuidFilesAreNotExtracted()
     {
         $this->skipOnWindows('there are not Unix permissions');
-        $fields = [1, 0106755, 0, 0, 1, 1000000000, 4, 0, 0, 0, 0, 5, 0];
+        $fields = [1, 0o106755, 0, 0, 1, 1000000000, 4, 0, 0, 0, 0, 5, 0];
         $end = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 11, 0];
         $file = $this->createFile('data.cpio', '070701'.vsprintf(str_repeat('%08X', 13), $fields)."file\0\0evil"
             .'070701'.vsprintf(str_repeat('%08X', 13), $end)."TRAILER!!!\0\0\0\0");
@@ -149,7 +151,7 @@ class SecurityTest extends TestCase
         foreach ($this->getDistills('cpio') as $name => $distill) {
             $tested++;
             $this->assertTrue($distill->extract($file, $this->target.$name), $name);
-            $this->assertSame(0, fileperms($this->target.$name.'/file') & 07000, $name);
+            $this->assertSame(0, fileperms($this->target.$name.'/file') & 0o7000, $name);
         }
         if (0 === $tested) {
             $this->markTestSkipped('There are no methods for cpio files');
@@ -161,7 +163,7 @@ class SecurityTest extends TestCase
      */
     public function testListsAreLimited()
     {
-        $file = $this->createFile('data.tar', $this->createTar(array_fill_keys(array_map(fn (int $i): string => 'file'.$i, range(1, 500)), '')));
+        $file = $this->createFile('data.tar', $this->createTar(array_fill_keys(array_map(fn(int $i): string => 'file'.$i, range(1, 500)), '')));
         $options = new ExtractOptions(maxFiles: 10);
 
         foreach ($this->getDistills('tar') as $name => $distill) {
@@ -207,11 +209,11 @@ class SecurityTest extends TestCase
         $this->assertDirectoryExists($directory);
         $this->assertNotSame($directory, $this->filesystem->createPrivateDirectory($this->getTemporaryPath()));
         if ('\\' !== DIRECTORY_SEPARATOR) {
-            $this->assertSame(0700, fileperms($directory) & 0777);
+            $this->assertSame(0o700, fileperms($directory) & 0o777);
         }
 
         // nothing is left in the system directory
-        $getDirectories = fn (): array => glob(sys_get_temp_dir().DIRECTORY_SEPARATOR.'.distill-*');
+        $getDirectories = fn(): array => glob(sys_get_temp_dir().DIRECTORY_SEPARATOR.'.distill-*');
         $before = $getDirectories();
         (new Distill())->extractWithoutRootDirectory($this->filesPath.'file_ok_dir.zip', $this->target);
         (new Distill())->listEntries($this->filesPath.'file_ok.tar.gz');

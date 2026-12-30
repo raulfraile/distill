@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $finder = PhpCsFixer\Finder::create()
-    ->in(array_map(static fn (string $directory): string => __DIR__.'/'.$directory, ['src', 'tests', 'examples']))
+    ->in(array_map(static fn(string $directory): string => __DIR__.'/'.$directory, ['src', 'tests', 'examples']))
     ->append([__FILE__]);
 
 return (new PhpCsFixer\Config())

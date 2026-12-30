@@ -14,9 +14,9 @@ declare(strict_types=1);
 namespace Distill\Method;
 
 use Distill\Entry;
-use Distill\Format\FormatInterface;
 use Distill\Exception;
 use Distill\Extractor\Util\Filesystem;
+use Distill\Format\FormatInterface;
 
 abstract class AbstractMethod implements MethodInterface
 {
@@ -25,11 +25,11 @@ abstract class AbstractMethod implements MethodInterface
      */
     protected ?\Closure $entryFilter = null;
 
-    const OS_TYPE_UNIX = 1;
-    const OS_TYPE_DARWIN = 2;
-    const OS_TYPE_CYGWIN = 3;
-    const OS_TYPE_WINDOWS = 4;
-    const OS_TYPE_BSD = 5;
+    public const OS_TYPE_UNIX = 1;
+    public const OS_TYPE_DARWIN = 2;
+    public const OS_TYPE_CYGWIN = 3;
+    public const OS_TYPE_WINDOWS = 4;
+    public const OS_TYPE_BSD = 5;
 
     protected ?bool $supported = null;
 

@@ -15,13 +15,13 @@ namespace Distill\Format;
 
 interface FormatInterface
 {
-    const RATIO_LEVEL_LOWEST = 0;
-    const RATIO_LEVEL_LOW = 2;
-    const RATIO_LEVEL_MIDDLE = 5;
-    const RATIO_LEVEL_HIGH = 7;
-    const RATIO_LEVEL_HIGHEST = 10;
+    public const RATIO_LEVEL_LOWEST = 0;
+    public const RATIO_LEVEL_LOW = 2;
+    public const RATIO_LEVEL_MIDDLE = 5;
+    public const RATIO_LEVEL_HIGH = 7;
+    public const RATIO_LEVEL_HIGHEST = 10;
 
-    const SAMPLE_REGULAR = 0;
+    public const SAMPLE_REGULAR = 0;
 
     /**
      * Gets the format key name.

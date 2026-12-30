@@ -33,17 +33,17 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
 {
     use OptionsTrait;
 
-    const COMPRESSION_TYPE_NON_COMPRESSED = 0x00;
-    const COMPRESSION_TYPE_FIXED_HUFFMAN = 0x01;
-    const COMPRESSION_TYPE_DYNAMIC_HUFFMAN = 0x02;
+    public const COMPRESSION_TYPE_NON_COMPRESSED = 0x00;
+    public const COMPRESSION_TYPE_FIXED_HUFFMAN = 0x01;
+    public const COMPRESSION_TYPE_DYNAMIC_HUFFMAN = 0x02;
 
-    const HLIT_BITS = 5;
-    const HDIST_BITS = 5;
-    const HCLEN_BITS = 4;
+    public const HLIT_BITS = 5;
+    public const HDIST_BITS = 5;
+    public const HCLEN_BITS = 4;
 
-    const HLIT_INITIAL_VALUE = 257;
-    const HDIST_INITIAL_VALUE = 1;
-    const HCLEN_INITIAL_VALUE = 4;
+    public const HLIT_INITIAL_VALUE = 257;
+    public const HDIST_INITIAL_VALUE = 1;
+    public const HCLEN_INITIAL_VALUE = 4;
 
     /**
      * @var int[]
@@ -312,7 +312,7 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
                 array_fill_keys(range(256, 279), 7),
                 array_fill_keys(range(280, 287), 8)
             )),
-            HuffmanTree::createFromLengths(array_fill_keys(range(0, 31), 5))
+            HuffmanTree::createFromLengths(array_fill_keys(range(0, 31), 5)),
         ];
     }
 
@@ -376,7 +376,7 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
 
         return [
             HuffmanTree::createFromLengths(array_slice($literalAndDistanceLengths, 0, $literalsNumber)),
-            HuffmanTree::createFromLengths(array_slice($literalAndDistanceLengths, $literalsNumber))
+            HuffmanTree::createFromLengths(array_slice($literalAndDistanceLengths, $literalsNumber)),
         ];
     }
 
@@ -408,7 +408,7 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
         if ($value >= 0 && $value <= 1) {
             return 0;
         } elseif ($value >= 2 && $value <= 29) {
-            return ($value >> 1) -1;
+            return ($value >> 1) - 1;
         } else {
             throw new \UnexpectedValueException('Invalid value');
         }

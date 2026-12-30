@@ -1,9 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Extension;
 
 use Distill\Method;
-use Distill\Format;
 use Distill\Tests\Method\AbstractMethodTestCase;
 
 class ZipTest extends AbstractMethodTestCase

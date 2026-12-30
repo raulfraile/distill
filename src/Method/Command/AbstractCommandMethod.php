@@ -312,7 +312,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
         if (0 === $code) {
             // as these commands do when they write the file themselves
             @touch($location, filemtime($file));
-            @chmod($location, fileperms($file) & 0777);
+            @chmod($location, fileperms($file) & 0o777);
         } else {
             @unlink($location);
         }
@@ -332,7 +332,8 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     protected function captureCommand(
         string|array $command,
         & $output,
-        #[\SensitiveParameter] ?string $input = null,
+        #[\SensitiveParameter]
+        ?string $input = null,
         & $errors = null
     ): int {
         [$code, $outputFile, $errors] = $this->captureToFile($command, $input);
@@ -453,7 +454,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     protected function listSelectedEntries(string $file, FormatInterface $format): array
     {
         \assert($this instanceof ListMethodInterface);
-        $this->setEntryFilter(fn (Entry $entry): bool => $this->options->matches($entry->name));
+        $this->setEntryFilter(fn(Entry $entry): bool => $this->options->matches($entry->name));
         try {
             return $this->listEntries($file, $format, $this->options->password);
         } finally {

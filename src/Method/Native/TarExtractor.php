@@ -33,32 +33,32 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 {
     use OptionsTrait;
 
-    const TYPE_FILE = 0;
-    const TYPE_HARD_LINK = 1;
-    const TYPE_SYMBOLIC_LINK = 2;
-    const TYPE_CHARACTER_SPECIAL = 3;
-    const TYPE_BLOCK_SPECIAL = 4;
-    const TYPE_DIRECTORY = 5;
-    const TYPE_FIFO = 6;
-    const TYPE_CONTIGUOUS_FILE = 7;
+    public const TYPE_FILE = 0;
+    public const TYPE_HARD_LINK = 1;
+    public const TYPE_SYMBOLIC_LINK = 2;
+    public const TYPE_CHARACTER_SPECIAL = 3;
+    public const TYPE_BLOCK_SPECIAL = 4;
+    public const TYPE_DIRECTORY = 5;
+    public const TYPE_FIFO = 6;
+    public const TYPE_CONTIGUOUS_FILE = 7;
 
     // GNU extensions
-    const TYPE_GNU_LONG_NAME = 'L';
-    const TYPE_GNU_LONG_LINK = 'K';
-    const TYPE_GNU_SPARSE = 'S';
-    const TYPE_GNU_MULTI_VOLUME = 'M';
-    const TYPE_GNU_VOLUME_HEADER = 'V';
+    public const TYPE_GNU_LONG_NAME = 'L';
+    public const TYPE_GNU_LONG_LINK = 'K';
+    public const TYPE_GNU_SPARSE = 'S';
+    public const TYPE_GNU_MULTI_VOLUME = 'M';
+    public const TYPE_GNU_VOLUME_HEADER = 'V';
 
     // POSIX (pax) extensions
-    const TYPE_PAX_HEADER = 'x';
-    const TYPE_PAX_GLOBAL_HEADER = 'g';
+    public const TYPE_PAX_HEADER = 'x';
+    public const TYPE_PAX_GLOBAL_HEADER = 'g';
 
-    const SIZE_HEADER_BLOCK = 512;
+    public const SIZE_HEADER_BLOCK = 512;
 
     /**
      * Metadata, such as long names, is loaded in memory.
      */
-    const MAX_METADATA_SIZE = 8388608;
+    public const MAX_METADATA_SIZE = 8388608;
 
     /**
      * {@inheritdoc}
@@ -274,7 +274,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     protected function calculateChecksum(string $headerBlock): int
     {
         $checksum = 0;
-        for ($i = 0; $i<self::SIZE_HEADER_BLOCK; $i++) {
+        for ($i = 0; $i < self::SIZE_HEADER_BLOCK; $i++) {
             if ($i < 148 || $i >= 156) {
                 $checksum += ord($headerBlock[$i]);
             } else {
@@ -590,7 +590,8 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     public function listEntries(
         string $file,
         FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array {
         $fileHandler = fopen($file, 'rb');
         $entries = [];
@@ -700,7 +701,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
         if (null !== $fields['mode']) {
             // without the setuid, setgid and sticky bits
-            @chmod($location, $fields['mode'] & 0777 & ~umask());
+            @chmod($location, $fields['mode'] & 0o777 & ~umask());
         }
 
         // touch() does not always clear the cached date
@@ -723,8 +724,12 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
         }
 
         if (true !== @link($origin, $location)) {
-            throw new \RuntimeException(sprintf(
-                'Failed to create link from "%s" to "%s".', $origin, $location)
+            throw new \RuntimeException(
+                sprintf(
+                    'Failed to create link from "%s" to "%s".',
+                    $origin,
+                    $location
+                )
             );
         }
     }

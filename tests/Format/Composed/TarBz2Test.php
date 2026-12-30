@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Format\Composed;
 
 use Distill\Format\Composed\TarBz2;

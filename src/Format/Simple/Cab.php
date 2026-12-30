@@ -60,7 +60,7 @@ class Cab extends AbstractFormat
     public static function getSamples(): array
     {
         return [
-            self::SAMPLE_REGULAR => self::getSampleFullPath('file.cab')
+            self::SAMPLE_REGULAR => self::getSampleFullPath('file.cab'),
         ];
     }
 }

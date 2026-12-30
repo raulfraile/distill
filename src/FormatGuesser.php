@@ -72,7 +72,7 @@ class FormatGuesser implements FormatGuesserInterface
         for ($i = 0, $extensionsNumber = count($extensions); $i < $extensionsNumber; $i++) {
             // check for combined
             $combinedExtension = implode('.', array_slice($extensions, $i, 2));
-            if ((($i+1) < $extensionsNumber) && array_key_exists($combinedExtension, $this->extensionMap)) {
+            if ((($i + 1) < $extensionsNumber) && array_key_exists($combinedExtension, $this->extensionMap)) {
                 $formats[] = $this->extensionMap[$combinedExtension];
                 $i++;
             } else {

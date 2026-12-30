@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Native;
 
 use Distill\Exception\IO\Input\FileCorruptedException;
-use Distill\Method;
 use Distill\Format;
+use Distill\Method;
 use Distill\Method\Native\GzipExtractor\HuffmanTree;
 use Distill\Tests\Method\AbstractMethodTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;

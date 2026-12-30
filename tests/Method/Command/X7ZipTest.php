@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Command;
 
+use Distill\Format;
 use Distill\Format\FormatInterface;
 use Distill\Format\Simple\Zip;
 use Distill\Method;
-use Distill\Format;
 use Distill\Tests\Method\AbstractMethodTestCase;
 
 class X7ZipTest extends AbstractMethodTestCase
@@ -36,7 +38,7 @@ class X7ZipTest extends AbstractMethodTestCase
         $phar = new \PharData($file);
         $phar->addFile(Zip::getSamples()[FormatInterface::SAMPLE_REGULAR], 'file.zip');
 
-        $format = new class() extends Zip {
+        $format = new class extends Zip {
             public static string $sample = '';
 
             public static function getSamples(): array
@@ -57,7 +59,7 @@ class X7ZipTest extends AbstractMethodTestCase
 
         foreach (['7z', '7zz', '7za'] as $name) {
             $script = $this->createFile('bin-'.$name.'/'.$name, "#!/bin/sh\nPATH=".escapeshellarg($path).' exec '.escapeshellarg($command).' "$@"'."\n");
-            chmod($script, 0755);
+            chmod($script, 0o755);
             putenv('PATH='.dirname($script));
 
             try {

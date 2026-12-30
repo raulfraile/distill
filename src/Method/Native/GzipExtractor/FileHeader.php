@@ -17,15 +17,15 @@ use Distill\Exception\IO\Input\FileCorruptedException;
 
 class FileHeader
 {
-    const MAGIC_NUMBER = 0x1f8b;
+    public const MAGIC_NUMBER = 0x1f8b;
 
-    const COMPRESSION_METHOD_DEFLATE = 8;
+    public const COMPRESSION_METHOD_DEFLATE = 8;
 
-    const FLAGS_TEXT = 0x01;
-    const FLAGS_HCRC = 0x02;
-    const FLAGS_EXTRA = 0x04;
-    const FLAGS_NAME = 0x08;
-    const FLAGS_COMMENT = 0x10;
+    public const FLAGS_TEXT = 0x01;
+    public const FLAGS_HCRC = 0x02;
+    public const FLAGS_EXTRA = 0x04;
+    public const FLAGS_NAME = 0x08;
+    public const FLAGS_COMMENT = 0x10;
 
     /**
      * @var int[]
@@ -116,8 +116,8 @@ class FileHeader
         $data = unpack("nmagicNumber/C1compressionMethod/C1flags/LmodificationTime/C1extraFlags/C1os", $rawHeader);
 
         // check magic number and compression method
-        if (self::MAGIC_NUMBER !== $data['magicNumber'] ||
-            self::COMPRESSION_METHOD_DEFLATE !== $data['compressionMethod']) {
+        if (self::MAGIC_NUMBER !== $data['magicNumber']
+            || self::COMPRESSION_METHOD_DEFLATE !== $data['compressionMethod']) {
             throw new FileCorruptedException($filename);
         }
 

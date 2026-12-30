@@ -23,10 +23,10 @@ use Distill\Format;
  */
 class Unzip extends AbstractCommandMethod
 {
-    const EXIT_CODE_WARNING_ZIPFILE = 1;
-    const EXIT_CODE_GENERIC_ERROR_ZIPFILE = 2;
-    const EXIT_CODE_SEVERE_ERROR_ZIPFILE = 3;
-    const EXIT_CODE_ZIPFILE_NOT_FOUND = 9;
+    public const EXIT_CODE_WARNING_ZIPFILE = 1;
+    public const EXIT_CODE_GENERIC_ERROR_ZIPFILE = 2;
+    public const EXIT_CODE_SEVERE_ERROR_ZIPFILE = 3;
+    public const EXIT_CODE_ZIPFILE_NOT_FOUND = 9;
 
     /**
      * {@inheritdoc}
