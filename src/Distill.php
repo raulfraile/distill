@@ -269,7 +269,8 @@ class Distill
         $this->initializeIfNotInitialized();
 
         // extract to a temporary place
-        $tempDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid((string) time());
+        $privateDirectory = $this->filesystem->createPrivateDirectory(sys_get_temp_dir());
+        $tempDirectory = $privateDirectory.DIRECTORY_SEPARATOR.'output';
 
         try {
             $this->extract($file, $tempDirectory, $format, $options);
@@ -282,7 +283,7 @@ class Distill
 
             $this->moveDirectory($files[0]->getPathname(), $path);
         } finally {
-            $this->filesystem->removeTemporaryDirectory($tempDirectory);
+            $this->filesystem->removeTemporaryDirectory($privateDirectory);
         }
 
         return true;

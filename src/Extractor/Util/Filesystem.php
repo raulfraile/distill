@@ -148,6 +148,85 @@ class Filesystem
     }
 
     /**
+     * Creates a new directory with an unpredictable name, that other users cannot access.
+     * @param string $parent Parent directory, which must exist.
+     *
+     * @throws \RuntimeException
+     *
+     * @return string Path.
+     */
+    public function createPrivateDirectory(string $parent): string
+    {
+        $directory = $parent.DIRECTORY_SEPARATOR.'.distill-'.bin2hex(random_bytes(10));
+        // it fails if it already exists
+        if (!@mkdir($directory, 0700)) {
+            throw $this->createException(sprintf('Could not create the directory "%s"', $directory));
+        }
+
+        return $directory;
+    }
+
+    /**
+     * Makes safe the contents of a directory that has just been extracted, whatever the method did. Files get the owner
+     * of the directory and lose the setuid and setgid bits, and devices, pipes and sockets are removed.
+     * @param string        $directory  Directory.
+     * @param \Closure|null $isExcluded Function that receives a relative path, and returns whether it must be removed.
+     */
+    public function secureContents(string $directory, ?\Closure $isExcluded = null): void
+    {
+        $owner = lstat($directory);
+        $this->secureDirectory($directory, '', $owner['uid'], $owner['gid'], $isExcluded);
+    }
+
+    private function secureDirectory(string $directory, string $prefix, int $uid, int $gid, ?\Closure $isExcluded): void
+    {
+        $stat = lstat($directory);
+        // some directories cannot be read, even by their owner
+        $isAccessible = 0700 === ($stat['mode'] & 0700);
+        if (!$isAccessible) {
+            @chmod($directory, 0700);
+        }
+
+        $isRemoved = false;
+        $files = iterator_to_array(new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS), false);
+        foreach ($files as $file) {
+            $path = $file->getPathname();
+            $name = $prefix.$file->getFilename();
+            $fileStat = lstat($path);
+            $type = $fileStat['mode'] & 0170000;
+
+            // files, directories and links. Windows has other types, but they are not dangerous
+            $isAllowed = in_array($type, [0100000, 0040000, 0120000], true) || '\\' === DIRECTORY_SEPARATOR;
+            if (!$isAllowed || (null !== $isExcluded && $isExcluded($name))) {
+                $isRemoved = true;
+                0040000 === $type ? $this->removeTemporaryDirectory($path) : $this->remove($path);
+                continue;
+            }
+
+            if ($fileStat['uid'] !== $uid) {
+                @lchown($path, $uid);
+                @lchgrp($path, $gid);
+            }
+
+            if (0100000 === $type && 0 !== ($fileStat['mode'] & 06000)) {
+                if (!@chmod($path, $fileStat['mode'] & 0777)) {
+                    throw $this->createException(sprintf('Could not change the permissions of "%s"', $path));
+                }
+            } elseif (0040000 === $type) {
+                $this->secureDirectory($path, $name.'/', $uid, $gid, $isExcluded);
+            }
+        }
+
+        if ($isRemoved) {
+            @touch($directory, $stat['mtime']);
+        }
+        if (!$isAccessible) {
+            @chmod($directory, $stat['mode'] & 0777);
+        }
+        clearstatcache(true, $directory);
+    }
+
+    /**
      * Moves the contents of a directory to another one, replacing the files that already exist.
      * @param string $source Source directory.
      * @param string $target Target directory.

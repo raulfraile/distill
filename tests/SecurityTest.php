@@ -1,0 +1,284 @@
+<?php
+
+namespace Distill\Tests;
+
+use Distill\Distill;
+use Distill\Exception\IO\Input\FileCorruptedException;
+use Distill\Exception\IO\Input\LimitExceededException;
+use Distill\ExtractOptions;
+use Distill\Format;
+use Distill\Method;
+use Distill\Method\Native\TarExtractor;
+
+class SecurityTest extends TestCase
+{
+    private string $target;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        $this->target = $this->getTemporaryPath().'/target';
+    }
+
+    /**
+     * A previous file could have created links to any place.
+     */
+    public function testLinksInTheTargetAreNotFollowed()
+    {
+        $this->skipOnWindows('PHP may not be able to create links');
+        $tested = 0;
+        foreach (['tar', 'zip', 'gz', 'bz2', 'xz', 'zst', 'lz', 'cpio', '7z', 'cab', 'ar'] as $extension) {
+            foreach ($this->getDistills($extension) as $name => $distill) {
+                $tested++;
+                $path = $this->getTemporaryPath().'/'.$tested;
+                $this->createFile($tested.'/outside/file', 'original');
+                $this->filesystem->mkdir($path.'/target');
+                // names of the files, and of the directory
+                foreach (['1.txt', 'file_ok', '2.txt', 'level2/4.txt'] as $file) {
+                    @symlink($path.'/outside/file', $path.'/target/'.$file);
+                }
+                symlink($path.'/outside', $path.'/target/level2');
+
+                $this->assertTrue($distill->extract($this->filesPath.'file_ok.'.$extension, $path.'/target'));
+
+                $this->assertSame(['.', '..', 'file'], scandir($path.'/outside'), $extension.' '.$name);
+                $this->assertStringEqualsFile($path.'/outside/file', 'original', $extension.' '.$name);
+            }
+        }
+        $this->assertGreaterThan(0, $tested);
+    }
+
+    /**
+     * escapeshellarg() removes these bytes, so the commands would use the other file.
+     */
+    public function testNamesWithInvalidCharacters()
+    {
+        $this->createFile('source/file.tar', $this->createTar(['wrong' => 'wrong']));
+        $file = $this->getTemporaryPath()."/source/file\xe9.tar";
+        if (false === @file_put_contents($file, $this->createTar(['right' => 'right'])) || !in_array("file\xe9.tar", scandir(dirname($file)), true)) {
+            $this->markTestSkipped('The file system does not support this name');
+        }
+
+        $options = new ExtractOptions(sha256: hash_file('sha256', $file));
+        foreach ($this->getDistills('tar') as $name => $distill) {
+            $target = $this->target.$name;
+            try {
+                $distill->extract($file, $target, null, $options);
+                $this->assertSame(['.', '..', 'right'], scandir($target), $name);
+            } catch (FileCorruptedException) {
+                // some commands cannot open it
+                $this->assertFileDoesNotExist($target.'/wrong', $name);
+            }
+        }
+    }
+
+    public function testFiltersWithEquivalentNames()
+    {
+        $names = ['a//evil.php', 'a/./evil.php', './/a/evil.php', 'a/b/../evil.php', '/a/evil.php', 'a/evil.php/'];
+        $options = new ExtractOptions(exclude: ['a/*.php']);
+        $files = [];
+        foreach ($names as $i => $name) {
+            $this->assertFalse($options->matches($name), $name);
+            $files[] = $this->createFile($i.'.tar', $this->createTar(['ok' => 'ok', $name => 'evil']));
+
+            if (extension_loaded('zip') && !str_ends_with($name, '/')) {
+                $zip = new \ZipArchive();
+                $zip->open($files[] = $this->getTemporaryPath().'/'.$i.'.zip', \ZipArchive::CREATE);
+                $zip->addFromString('ok', 'ok');
+                $zip->addFromString($name, 'evil');
+                $zip->close();
+            }
+        }
+        $this->assertTrue($options->matches('a/b/evil.php'));
+        $this->assertFalse((new ExtractOptions(exclude: ['./a//b/']))->matches('a/b/c'));
+
+        foreach ($files as $file) {
+            foreach ($this->getDistills(pathinfo($file, PATHINFO_EXTENSION)) as $name => $distill) {
+                $target = $file.$name;
+                try {
+                    $distill->extract($file, $target, null, $options);
+                } catch (\Exception) {
+                    // rejecting the file is also right
+                }
+                $this->assertFileDoesNotExist($target.'/a/evil.php', $file.' '.$name);
+            }
+        }
+    }
+
+    public function testExtractedFilesAreSecured()
+    {
+        $this->skipOnWindows('there are not Unix permissions');
+        $directory = dirname($this->createFile('directory/setuid', 'program'));
+        chmod($directory.'/setuid', 06755);
+        $this->createFile('directory/closed/setuid', 'program');
+        chmod($directory.'/closed/setuid', 04711);
+        $this->createFile('directory/closed/excluded', '');
+        chmod($directory.'/closed', 0500);
+        touch($directory.'/closed', 1000000000);
+        symlink('missing', $directory.'/link');
+        if (function_exists('posix_mkfifo')) {
+            posix_mkfifo($directory.'/pipe', 0666);
+        }
+
+        $this->filesystem->secureContents($directory, fn (string $name): bool => 'closed/excluded' === $name);
+
+        clearstatcache();
+        $files = array_values(array_diff(scandir($directory), ['.', '..']));
+        $this->assertSame(['closed', 'link', 'setuid'], $files);
+        $this->assertSame(0755, fileperms($directory.'/setuid') & 07777);
+        $this->assertSame(0500, fileperms($directory.'/closed') & 07777);
+        $this->assertSame(1000000000, filemtime($directory.'/closed'));
+        $this->assertSame(['.', '..', 'setuid'], scandir($directory.'/closed'));
+        $this->assertSame(0711, fileperms($directory.'/closed/setuid') & 07777);
+        chmod($directory.'/closed', 0700);
+    }
+
+    /**
+     * With this mode only Cpio keeps it, so it has to be tested with the whole process.
+     */
+    public function testSetuidFilesAreNotExtracted()
+    {
+        $this->skipOnWindows('there are not Unix permissions');
+        $fields = [1, 0106755, 0, 0, 1, 1000000000, 4, 0, 0, 0, 0, 5, 0];
+        $end = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 11, 0];
+        $file = $this->createFile('data.cpio', '070701'.vsprintf(str_repeat('%08X', 13), $fields)."file\0\0evil"
+            .'070701'.vsprintf(str_repeat('%08X', 13), $end)."TRAILER!!!\0\0\0\0");
+
+        $tested = 0;
+        foreach ($this->getDistills('cpio') as $name => $distill) {
+            $tested++;
+            $this->assertTrue($distill->extract($file, $this->target.$name), $name);
+            $this->assertSame(0, fileperms($this->target.$name.'/file') & 07000, $name);
+        }
+        if (0 === $tested) {
+            $this->markTestSkipped('There are no methods for cpio files');
+        }
+    }
+
+    /**
+     * The list must stop when there are too many files, instead of keeping all of them in memory.
+     */
+    public function testListsAreLimited()
+    {
+        $file = $this->createFile('data.tar', $this->createTar(array_fill_keys(array_map(fn (int $i): string => 'file'.$i, range(1, 500)), '')));
+        $options = new ExtractOptions(maxFiles: 10);
+
+        foreach ($this->getDistills('tar') as $name => $distill) {
+            foreach (['extract', 'listEntries'] as $operation) {
+                try {
+                    'extract' === $operation
+                        ? $distill->extract($file, $this->target, null, $options)
+                        : $distill->listEntries($file, null, $options);
+                    $this->fail('There are too many files: '.$name);
+                } catch (LimitExceededException $e) {
+                    $this->assertSame(10, $e->getLimit(), $name);
+                } catch (\Distill\Exception\Method\OperationNotSupportedException) {
+                    $this->addToAssertionCount(1);
+                }
+            }
+        }
+
+        $read = 0;
+        $method = new TarExtractor();
+        $method->setEntryFilter(function () use (&$read): bool {
+            if (++$read > 10) {
+                throw new \OverflowException();
+            }
+
+            return true;
+        });
+        try {
+            $method->listEntries($file, new Format\Simple\Tar());
+            $this->fail('It should stop');
+        } catch (\OverflowException) {
+            $this->assertSame(11, $read);
+        }
+
+        // the limit is only for the selected files
+        $this->assertCount(1, (new Distill())->listEntries($file, null, new ExtractOptions(maxFiles: 1, include: ['file400'])));
+    }
+
+    public function testTemporaryDirectoriesArePrivate()
+    {
+        $this->filesystem->mkdir($this->getTemporaryPath());
+        $directory = $this->filesystem->createPrivateDirectory($this->getTemporaryPath());
+
+        $this->assertDirectoryExists($directory);
+        $this->assertNotSame($directory, $this->filesystem->createPrivateDirectory($this->getTemporaryPath()));
+        if ('\\' !== DIRECTORY_SEPARATOR) {
+            $this->assertSame(0700, fileperms($directory) & 0777);
+        }
+
+        // nothing is left in the system directory
+        $getDirectories = fn (): array => glob(sys_get_temp_dir().DIRECTORY_SEPARATOR.'.distill-*');
+        $before = $getDirectories();
+        (new Distill())->extractWithoutRootDirectory($this->filesPath.'file_ok_dir.zip', $this->target);
+        (new Distill())->listEntries($this->filesPath.'file_ok.tar.gz');
+        $this->assertSame([], array_diff($getDirectories(), $before));
+    }
+
+    public function testTheTargetIsNotReplaced()
+    {
+        $this->skipOnWindows('PHP may not be able to create links');
+        $this->createFile('real/file', '');
+        $this->createFile('outside/file', '');
+        symlink($this->getTemporaryPath().'/real', $this->target);
+
+        foreach (['.', './', '/', 'a'] as $name) {
+            $tar = $this->createTar([$name => null], $this->getTemporaryPath().'/outside').$this->createTar(['evil' => 'evil']);
+            try {
+                (new TarExtractor())->extract($this->createFile('data.tar', $tar), $this->target, new Format\Simple\Tar());
+            } catch (FileCorruptedException) {
+            }
+            $this->assertSame($this->getTemporaryPath().'/real', readlink($this->target), $name);
+            $this->assertSame(['.', '..', 'file'], scandir($this->getTemporaryPath().'/outside'), $name);
+        }
+    }
+
+    /**
+     * Gets an object for each method that supports a format, with only that method.
+     *
+     * @return Distill[]
+     */
+    private function getDistills(string $extension): array
+    {
+        $class = 'Distill\\Format\\Simple\\'.('7z' === $extension ? 'X7z' : ucfirst($extension));
+        $format = new $class();
+        $distills = [];
+        foreach ($this->allMethods as $method) {
+            if (!$method->isSupported() || $method instanceof Method\Command\Unshar) {
+                continue;
+            }
+
+            $distill = new Distill();
+            foreach ($this->allMethods as $other) {
+                if ($other->getName() !== $method->getName()) {
+                    $distill->disableMethod($other->getName());
+                }
+            }
+            if ($method->isFormatSupported($format)) {
+                $distills[$method->getName()] = $distill;
+            }
+        }
+
+        return $distills;
+    }
+
+    /**
+     * Creates a tar file with files, or links if the contents are null.
+     */
+    private function createTar(array $files, string $link = ''): string
+    {
+        $tar = '';
+        foreach ($files as $name => $contents) {
+            $header = str_pad($name, 100, "\0")."0000644\0"."0000000\0"."0000000\0".sprintf('%011o', strlen((string) $contents))."\0"
+                .sprintf('%011o', 1000000000)."\0".'        '.(null === $contents ? '2' : '0').str_pad(null === $contents ? $link : '', 100, "\0")."ustar\0"."00";
+            $header = str_pad($header, 512, "\0");
+            $header = substr_replace($header, sprintf('%06o', array_sum(unpack('C*', $header)))."\0 ", 148, 8);
+            $tar .= $header.str_pad((string) $contents, 512 * (int) ceil(strlen((string) $contents) / 512), "\0");
+        }
+
+        return $tar.('' === $link ? str_repeat("\0", 1024) : '');
+    }
+}

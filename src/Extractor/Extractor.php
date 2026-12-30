@@ -32,6 +32,7 @@ use Distill\Format\Simple\Tar;
 use Distill\Format\Simple\Xz;
 use Distill\Format\Simple\Z;
 use Distill\Format\Simple\Zst;
+use Distill\Method\AbstractMethod;
 use Distill\Method\Command\AbstractCommandMethod;
 use Distill\Method\Command\Bsdtar;
 use Distill\Method\ListMethodInterface;
@@ -168,10 +169,9 @@ class Extractor implements ExtractorInterface
         $this->checkFormats($source, $formats);
 
         return $this->run($source, $options, function (string $source) use ($formats, $isDetected): array {
-            $this->workDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid('distill-', true);
+            $this->workDirectory = $this->filesystem->createPrivateDirectory(sys_get_temp_dir());
 
             try {
-                $this->filesystem->mkdir($this->workDirectory);
                 $lastFormat = array_pop($formats);
                 foreach ($formats as $format) {
                     $source = $this->extractIntermediate($source, $this->createTemporaryDirectory(), $format);
@@ -254,29 +254,33 @@ class Extractor implements ExtractorInterface
     protected function extractToTarget(string $target, \Closure $extract): bool
     {
         $target = $this->getAbsolutePath($target);
-        if (null === $this->options) {
-            return $extract($target);
-        }
-
         $isNewTarget = !file_exists($target);
         $success = false;
-        // inside the target, as it may be the only directory with write permissions
-        $stageDirectory = $target.DIRECTORY_SEPARATOR.uniqid('.distill-', true);
-        $outputDirectory = $stageDirectory.DIRECTORY_SEPARATOR.'output';
-        $this->workDirectory = $stageDirectory.DIRECTORY_SEPARATOR.'work';
+        $stageDirectory = null;
 
         try {
+            $this->filesystem->mkdir($target);
+            // inside the target, as it may be the only directory with write permissions
+            $stageDirectory = $this->filesystem->createPrivateDirectory($target);
+            $outputDirectory = $stageDirectory.DIRECTORY_SEPARATOR.'output';
+            $this->workDirectory = $stageDirectory.DIRECTORY_SEPARATOR.'work';
             $this->filesystem->mkdir($outputDirectory);
             $this->filesystem->mkdir($this->workDirectory);
 
             $success = $extract($outputDirectory);
             if ($success) {
+                $this->filesystem->secureContents(
+                    $outputDirectory,
+                    true === $this->options?->hasFilters() ? $this->options->isExcluded(...) : null
+                );
                 $this->filesystem->moveContents($outputDirectory, $target);
             }
 
             return $success;
         } finally {
-            $this->filesystem->removeTemporaryDirectory($stageDirectory);
+            if (null !== $stageDirectory) {
+                $this->filesystem->removeTemporaryDirectory($stageDirectory);
+            }
             if (!$success && $isNewTarget) {
                 @rmdir($target);
             }
@@ -350,11 +354,9 @@ class Extractor implements ExtractorInterface
             // bsdtar would uncompress everything without any limit
             if ($method instanceof ListMethodInterface && $options->hasLimits() && !$isCompressor && !$method instanceof Bsdtar) {
                 // reject it before writing anything if it is already known that it exceeds the limits
-                $entries = $method->listEntries($source, $format, $options->password);
-                $entries = array_filter($entries, fn (Entry $entry): bool => $options->matches($entry->name));
+                $entries = $this->listWithOptions($method, $source, $format, $options);
                 $size = array_sum(array_map(fn (Entry $entry): int => $entry->size ?? 0, $entries));
-                // many files have an entry for the root directory itself
-                $files = array_filter($entries, fn (Entry $entry): bool => !in_array($entry->name, ['.', './', '/'], true));
+                $files = array_filter($entries, fn (Entry $entry): bool => !$this->isRoot($entry));
                 $guard->check($size, count($files));
             }
 
@@ -540,7 +542,9 @@ class Extractor implements ExtractorInterface
             }
 
             if ($method instanceof ListMethodInterface && $method->isSupported() && $method->isFormatSupported($format)) {
-                return $method->listEntries($source, $format, $this->options?->password);
+                return null === $this->options
+                    ? $method->listEntries($source, $format)
+                    : $this->listWithOptions($method, $source, $format, $this->options);
             }
         }
 
@@ -555,6 +559,58 @@ class Extractor implements ExtractorInterface
         }
 
         throw new OperationNotSupportedException($format, 'list');
+    }
+
+    /**
+     * Lists the selected files, without keeping the others in memory. It stops if there are too many.
+     * @param ListMethodInterface $method
+     * @param string              $source
+     * @param FormatInterface     $format
+     * @param ExtractOptions      $options
+     *
+     * @throws LimitExceededException
+     *
+     * @return Entry[]
+     */
+    private function listWithOptions(
+        ListMethodInterface $method,
+        string $source,
+        FormatInterface $format,
+        ExtractOptions $options
+    ): array {
+        $files = 0;
+        $filter = function (Entry $entry) use ($options, &$files): bool {
+            if (!$options->matches($entry->name)) {
+                return false;
+            }
+            if (null !== $options->maxFiles && !$this->isRoot($entry) && ++$files > $options->maxFiles) {
+                throw new LimitExceededException($this->source, $options->maxFiles, 'files');
+            }
+
+            return true;
+        };
+
+        if (!$method instanceof AbstractMethod) {
+            return array_values(array_filter($method->listEntries($source, $format, $options->password), $filter));
+        }
+
+        $method->setEntryFilter($filter);
+        try {
+            return $method->listEntries($source, $format, $options->password);
+        } finally {
+            $method->setEntryFilter(null);
+        }
+    }
+
+    /**
+     * Checks whether an entry is the root directory itself, which many files have.
+     * @param Entry $entry
+     *
+     * @return bool
+     */
+    private function isRoot(Entry $entry): bool
+    {
+        return in_array($entry->name, ['.', './', '/'], true);
     }
 
     /**

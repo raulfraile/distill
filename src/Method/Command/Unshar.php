@@ -36,7 +36,7 @@ class Unshar extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
 
-        $command = 'sh '.escapeshellarg($file);
+        $command = 'sh '.$this->escape($file);
 
         $exitCode = $this->executeCommand($command, $output, $target);
 

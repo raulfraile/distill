@@ -1,5 +1,19 @@
 # Upgrade notes
 
+## From 1.1.3 to 1.1.4
+
+This version fixes several security problems. Some changes may affect existing code:
+
+* Files are always extracted to a private directory inside the target, and moved when they are complete. If the
+  extraction fails, nothing is left in the target. If the target has a link with the same name as an extracted file or
+  directory, the link is replaced, instead of writing in the place it points to.
+* Extracted files belong to the user that runs PHP, also when it is root. They lose the setuid and setgid permissions,
+  and devices, pipes and sockets are not extracted.
+* Filters consider that names such as `a//b`, `a/./b` and `a/c/../b` are the same file.
+* `listEntries()` throws a `LimitExceededException` if there are more files than `maxFiles`.
+* Classes that extend `Unrar` or `X7Zip` and override `captureCommand()` to change how files are listed must override
+  `captureToFile()`.
+
 ## From 1.1.2 to 1.1.3
 
 * The `Bsdtar` method is used instead of `GnuTar` and `Cpio` if the installed commands are `bsdtar` and `bsdcpio`, as in

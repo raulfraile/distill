@@ -838,11 +838,11 @@ class OptionsTest extends TestCase
                 return parent::executeCommand($command, $output, $directory);
             }
 
-            protected function captureCommand(string|array $command, & $output, ?string $input = null, & $errors = null): int
+            protected function captureToFile(string|array $command, ?string $input = null): array
             {
                 $this->commands[] = implode(' ', (array) $command);
 
-                return parent::captureCommand($command, $output, $input, $errors);
+                return parent::captureToFile($command, $input);
             }
         };
         if (!$method->isSupported()) {

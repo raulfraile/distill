@@ -37,7 +37,7 @@ class Unzip extends AbstractCommandMethod
 
         $this->getFilesystem()->mkdir($target);
         // with an empty password it does not ask for it
-        $command = 'unzip -o -P \'\' '.escapeshellarg($file).' -d '.escapeshellarg($target);
+        $command = 'unzip -o -P \'\' '.$this->escape($file).' -d '.$this->escape($target);
 
         $exitCode = $this->executeCommand($command, $output);
         if (0 !== $exitCode && $this->isPasswordError(implode("\n", $output ?? []))) {

@@ -22,6 +22,7 @@ use Distill\Format\Simple\Rar;
 use Distill\Format\Simple\X7z;
 use Distill\Format\Simple\Zip;
 use Distill\Method\AbstractMethod;
+use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
 use Distill\Method\OptionsMethodInterface;
 use Distill\Method\OptionsTrait;
@@ -118,6 +119,22 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     }
 
     /**
+     * Escapes an argument for the shell. escapeshellarg() removes the bytes that are not valid in the current locale, so
+     * the command could use a different file.
+     * @param string $argument Argument.
+     *
+     * @return string
+     */
+    protected function escape(string $argument): string
+    {
+        if (str_contains($argument, "\0")) {
+            throw new \ValueError('The arguments of a command cannot have null bytes');
+        }
+
+        return "'".str_replace("'", "'\\''", $argument)."'";
+    }
+
+    /**
      * Creates a command with its arguments.
      * @param string   $command   Command.
      * @param string[] $arguments Arguments, without escaping them.
@@ -131,7 +148,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             return [$this->findWindowsCommand($command) ?? $command, ...$arguments];
         }
 
-        return implode(' ', array_map('escapeshellarg', [$command, ...$arguments]));
+        return implode(' ', array_map($this->escape(...), [$command, ...$arguments]));
     }
 
     /**
@@ -148,7 +165,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             return $this->executeProcess($command, $output, $directory);
         }
 
-        $prefix = null === $directory ? '' : 'cd '.escapeshellarg($directory).' && ';
+        $prefix = null === $directory ? '' : 'cd '.$this->escape($directory).' && ';
         exec($prefix.'{ '.$command.'; } 2>&1', $output, $code);
 
         return $code;
@@ -287,7 +304,7 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
      */
     protected function executeDecompressor(string $command, string $file, string $location): int
     {
-        $code = $this->executeCommand(sprintf('%s %s > %s', $command, escapeshellarg($file), escapeshellarg($location)));
+        $code = $this->executeCommand(sprintf('%s %s > %s', $command, $this->escape($file), $this->escape($location)));
 
         if (0 === $code) {
             // as these commands do when they write the file themselves
@@ -315,8 +332,28 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
         #[\SensitiveParameter] ?string $input = null,
         & $errors = null
     ): int {
+        [$code, $outputFile, $errors] = $this->captureToFile($command, $input);
+        $output = $this->readFromStart($outputFile);
+        if ($this->isWindows()) {
+            $output = str_replace("\r\n", "\n", $output);
+        }
+
+        return $code;
+    }
+
+    /**
+     * Executes a command and saves its output to a temporary file, as it may be very long.
+     * @param string|string[] $command Command
+     * @param string|null     $input   Input
+     *
+     * @return array Exit code, file handler of the output, and error output.
+     */
+    protected function captureToFile(string|array $command, #[\SensitiveParameter] ?string $input = null): array
+    {
         if (is_string($command)) {
-            $command = 'TZ=UTC '.$command;
+            // if there is a limit of files, a list of 256 MB is not reasonable
+            $limit = null === $this->entryFilter ? '' : 'ulimit -f 524288 2> /dev/null; ';
+            $command = 'export TZ=UTC; '.$limit.'exec '.$command;
         }
 
         $outputFile = tmpfile();
@@ -331,14 +368,43 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             fclose($pipes[0]);
         }
         $code = proc_close($process);
+        rewind($outputFile);
 
-        $output = $this->readFromStart($outputFile);
-        $errors = $this->readFromStart($errorsFile);
-        if ($this->isWindows()) {
-            $output = str_replace("\r\n", "\n", $output);
+        return [$code, $outputFile, $this->readFromStart($errorsFile)];
+    }
+
+    /**
+     * Reads the blocks of a list, one by one.
+     * @param resource $file   File handler, at the start of the list.
+     * @param string   $prefix Text at the start of the first line of each block.
+     * @param string   $ignore Pattern for the text to ignore at the start of a line.
+     *
+     * @return \Generator<string> Blocks, without the prefix.
+     */
+    protected function readBlocks($file, string $prefix, string $ignore = ''): \Generator
+    {
+        $block = null;
+        while (false !== $line = fgets($file)) {
+            if ($this->isWindows()) {
+                $line = str_replace("\r\n", "\n", $line);
+            }
+            if ('' !== $ignore) {
+                $line = preg_replace($ignore, '', $line);
+            }
+
+            if (str_starts_with($line, $prefix)) {
+                if (null !== $block) {
+                    yield $block;
+                }
+                $block = substr($line, strlen($prefix));
+            } elseif (null !== $block) {
+                $block .= $line;
+            }
         }
 
-        return $code;
+        if (null !== $block) {
+            yield $block;
+        }
     }
 
     /**
@@ -372,6 +438,24 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     protected function formatName(string $name): ?string
     {
         return 1 === preg_match('/[*?"\r]|^[\s@]|^\/\/|\s$/', $name) ? null : $name;
+    }
+
+    /**
+     * Lists only the files selected by the options.
+     * @param string          $file   Compressed file.
+     * @param FormatInterface $format Format.
+     *
+     * @return Entry[]
+     */
+    protected function listSelectedEntries(string $file, FormatInterface $format): array
+    {
+        \assert($this instanceof ListMethodInterface);
+        $this->setEntryFilter(fn (Entry $entry): bool => $this->options->matches($entry->name));
+        try {
+            return $this->listEntries($file, $format, $this->options->password);
+        } finally {
+            $this->setEntryFilter(null);
+        }
     }
 
     /**

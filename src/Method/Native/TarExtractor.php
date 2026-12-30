@@ -392,6 +392,9 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
             $location = $this->getLocation($target, $name, $filename);
             if ($location !== $target) {
                 $this->guard?->addFile();
+            } elseif (!$this->isDirectory($fields)) {
+                // it would replace the target itself
+                throw new Exception\IO\Input\FileCorruptedException($filename);
             }
 
             switch ($fields['type']) {
@@ -597,7 +600,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
                 $size = $this->hasData($fields) ? $fields['size'] : 0;
                 $date = $fields['modification_time'];
 
-                $entries[] = new Entry(
+                $this->addEntry($entries, new Entry(
                     $fields['name'],
                     match (true) {
                         $this->isDirectory($fields) => Entry::TYPE_DIRECTORY,
@@ -607,7 +610,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
                     $size,
                     $size,
                     null === $date ? null : (new \DateTimeImmutable())->setTimestamp($date)
-                );
+                ));
             }
         } finally {
             fclose($fileHandler);

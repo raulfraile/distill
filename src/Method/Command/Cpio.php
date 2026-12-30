@@ -34,9 +34,9 @@ class Cpio extends AbstractCommandMethod
 
         // GNU cpio writes outside the target directory by default. BSD cpio does not, and lacks the option
         $this->executeCommand('cpio --version', $version);
-        $options = str_contains(implode('', $version), 'GNU') ? '--no-absolute-filenames ' : '';
+        $options = str_contains(implode('', $version), 'GNU') ? '--no-absolute-filenames --no-preserve-owner ' : '';
 
-        $command = sprintf('cpio -idvu %s-F %s', $options, escapeshellarg($file));
+        $command = sprintf('cpio -idvu %s-F %s', $options, $this->escape($file));
         $exitCode = $this->executeCommand($command, $output, $target);
 
         if ($exitCode > 0) {

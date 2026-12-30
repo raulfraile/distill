@@ -132,10 +132,42 @@ final class ExtractOptions
      */
     public function matches(string $name): bool
     {
-        $name = trim(preg_replace('#^(\./)+#', '', $name), '/');
+        return ([] === $this->include || $this->matchesAny($this->include, $name)) && !$this->isExcluded($name);
+    }
 
-        return ([] === $this->include || $this->matchesAny($this->include, $name))
-            && !$this->matchesAny($this->exclude, $name);
+    /**
+     * Checks whether a file must not be extracted, even if it is included.
+     * @param string $name Path inside the compressed file.
+     *
+     * @return bool
+     */
+    public function isExcluded(string $name): bool
+    {
+        return $this->matchesAny($this->exclude, $name);
+    }
+
+    /**
+     * Normalizes a path as the file system does, as "a//b", "a/./b" and "a/c/../b" are the same file.
+     * @param string $path Path.
+     *
+     * @return string
+     */
+    private function normalize(string $path): string
+    {
+        if ('\\' === DIRECTORY_SEPARATOR) {
+            $path = str_replace('\\', '/', $path);
+        }
+
+        $parts = [];
+        foreach (explode('/', $path) as $part) {
+            if ('..' === $part && [] !== $parts && '..' !== end($parts)) {
+                array_pop($parts);
+            } elseif ('' !== $part && '.' !== $part) {
+                $parts[] = $part;
+            }
+        }
+
+        return implode('/', $parts);
     }
 
     /**
@@ -147,15 +179,20 @@ final class ExtractOptions
      */
     private function matchesAny(array $patterns, string $name): bool
     {
+        $name = $this->normalize($name);
         foreach ($patterns as $pattern) {
-            $expression = strtr(preg_quote(trim(preg_replace('#^(\./)+#', '', $pattern), '/'), '#'), [
+            $expression = strtr(preg_quote($this->normalize($pattern), '#'), [
                 '\*\*/' => '(?:.*/)?',
                 '\*\*' => '.*',
                 '\*' => '[^/]*',
                 '\?' => '[^/]',
             ]);
 
-            if (1 === preg_match('#^'.$expression.'(?:/|$)#sD', $name)) {
+            $result = preg_match('#^'.$expression.'(?:/|$)#sD', $name);
+            if (false === $result) {
+                throw new \RuntimeException(sprintf('The pattern "%s" could not be checked', $pattern));
+            }
+            if (1 === $result) {
                 return true;
             }
         }

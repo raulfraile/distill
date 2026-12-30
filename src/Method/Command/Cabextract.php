@@ -31,7 +31,7 @@ class Cabextract extends AbstractCommandMethod
         $this->checkSupport($format);
 
         $this->getFilesystem()->mkdir($target);
-        $command = 'cabextract -d '.escapeshellarg($target).' '.escapeshellarg($file);
+        $command = 'cabextract -d '.$this->escape($target).' '.$this->escape($file);
 
         $exitCode = $this->executeCommand($command);
 

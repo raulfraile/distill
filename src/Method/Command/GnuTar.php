@@ -42,6 +42,11 @@ class GnuTar extends AbstractCommandMethod
     ];
 
     /**
+     * Whether it is GNU tar, instead of the one in BusyBox.
+     */
+    private bool $isGnu = false;
+
+    /**
      * Whether each compression is supported.
      * @var bool[]
      */
@@ -57,10 +62,12 @@ class GnuTar extends AbstractCommandMethod
         $this->getFilesystem()->mkdir($target);
 
         $command = sprintf(
-            'tar %s -xvf %s -C %s',
+            'tar %s %s -xvf %s -C %s',
             self::COMPRESSIONS[$format::getClass()][0] ?? '',
-            escapeshellarg($file),
-            escapeshellarg($target)
+            // these options are only different for the root user
+            $this->isGnu ? '--no-same-owner --no-same-permissions' : '',
+            $this->escape($file),
+            $this->escape($target)
         );
 
         $exitCode = $this->executeCommand($command);
@@ -83,6 +90,7 @@ class GnuTar extends AbstractCommandMethod
                 $this->executeCommand('tar --version', $version);
                 // there is another method for it
                 $this->supported = !str_contains(implode('', $version ?? []), 'bsdtar');
+                $this->isGnu = str_contains(implode('', $version ?? []), 'GNU tar');
             }
         }
 
