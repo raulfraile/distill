@@ -1,6 +1,6 @@
 {
     "name": "raulfraile/distill",
-    "description": "Smart compressed files extractor",
+    "description": "Extract, list and read files from archives in more than 40 formats: zip, rar, 7z, tar, tar.gz, iso...",
     "keywords": [
         "compression", "extractor", "zip", "gzip", "phar", "rar",
         "tar.gz", "xz", "tar.xz", "bzip2", "bzip", "7zip", "cab",

@@ -12,17 +12,31 @@
 
 </div>
 
-Distill extracts files from compressed archives.
+**Distill takes files out of archives**, in more than 40 formats, with the same few lines for all of them:
 
-Features:
+```php
+use Distill\Distill;
 
-* Extract files from more than 40 [formats](#formats): `zip`, `rar`, `7z`, `tar`, `tar.gz`, `tar.xz`, `tar.zst`, `iso`...
-* Extract only [some files](#extract-some-files), [encrypted files](#passwords), and [list](#list-the-contents) the contents.
-* [Read a single file](#read-a-single-file) without extracting the others.
-* Set [limits](#limits) to extract untrusted files.
-* Different decompression methods under the hood: PHP extensions, command line binaries, third-party libraries and even fallback methods in plain PHP.
-* Strategy to choose the right file in case there are more than one available format. Strategies can be
-based on minimizing bandwidth or optimizing decompression speed.
+$distill = new Distill();
+
+$distill->extract('photos.rar', 'path/to/target');        // everything, or only some files
+$distill->listEntries('backup.tar.zst');                  // names, sizes and dates
+$distill->read('order.docx', 'word/document.xml');        // the contents of one file
+```
+
+Why Distill:
+
+* **Many [formats](#formats)**: `zip`, `rar`, `7z`, `tar`, `tar.gz`, `tar.xz`, `tar.zst`, `iso`, `cab`, `deb`... It recognises them by
+  their contents if the extension is wrong.
+* **Made for [files from other people](#files-from-other-people)**: [limits](#limits) for the size and number of files, private temporary
+  directories, and links that cannot write outside the target.
+* **Uses what your system has**: PHP extensions, commands, or plain PHP for `tar` and `gz`. If one is missing, it tries the next.
+* **No dependencies**: it does not conflict with the versions of your framework.
+* [Passwords](#passwords), [checksums](#checksum), and a [strategy](#strategies) to choose the best file when there are several.
+
+Distill does not create or change archives. For that, you can use
+[nelexa/zip](https://github.com/Ne-Lexa/php-zip), [ZipStream-PHP](https://github.com/maennchen/ZipStream-PHP) or
+[php-archive](https://github.com/splitbrain/php-archive).
 
 ## Requirements
 
@@ -293,6 +307,21 @@ If you are looking for a command line tool to extract compressed files check out
 ```
 $ distill-cli extract archive.tar.gz path/
 ```
+
+## Coming from Zippy
+
+If you only use [Zippy](https://github.com/alchemy-fr/Zippy) to open archives, these are the equivalent calls:
+
+| Zippy | Distill |
+|---|---|
+| `$zippy = Zippy::load()` | `$distill = new Distill()` |
+| `$zippy->open($file)->extract($target)` | `$distill->extract($file, $target)` |
+| `$zippy->open($file)->extractMembers('a.txt', $target)` | `$distill->extract($file, $target, options: new ExtractOptions(include: ['a.txt']))` |
+| `foreach ($zippy->open($file) as $member)` | `foreach ($distill->listEntries($file) as $entry)` |
+| `$member->getLocation()`, `getSize()`, `isDir()` | `$entry->name`, `$entry->size`, `'directory' === $entry->type` |
+
+Distill creates the target directory if it does not exist. There is no equivalent for `create()`, `addMembers()` and
+`removeMembers()`.
 
 ## Contributing
 
