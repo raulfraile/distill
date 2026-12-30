@@ -23,8 +23,8 @@ use Distill\Exception\IO\Exception as IOException;
  */
 class FileCorruptedException extends IOException
 {
-    const SEVERITY_LOW = 0;
-    const SEVERITY_HIGH = 1;
+    public const SEVERITY_LOW = 0;
+    public const SEVERITY_HIGH = 1;
 
     /**
      * Filename.

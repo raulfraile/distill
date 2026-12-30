@@ -64,7 +64,7 @@ class SupportChecker implements SupportCheckerInterface
         }
 
         $supported = false;
-        for ($i = 0, $methodsCount = count($this->methods); $i<$methodsCount && false === $supported; $i++) {
+        for ($i = 0, $methodsCount = count($this->methods); $i < $methodsCount && false === $supported; $i++) {
             $method = $this->methods[$i];
 
             $supported = $method->isSupported() && $method->isFormatSupported($format);
@@ -73,13 +73,13 @@ class SupportChecker implements SupportCheckerInterface
         if (false === $supported && $format instanceof ComposedFormatInterface) {
             $subformats = $format->getComposedFormats();
             $supportedSubformats = 0;
-            for ($i = 0, $subformatsCount = count($subformats); $i<$subformatsCount; $i++) {
+            for ($i = 0, $subformatsCount = count($subformats); $i < $subformatsCount; $i++) {
                 if ($this->isFormatSupported($subformats[$i])) {
                     $supportedSubformats++;
                 }
             }
 
-            $supported = $supported || ($supportedSubformats === $subformatsCount);
+            $supported = $supportedSubformats === $subformatsCount;
         }
 
         return $supported;

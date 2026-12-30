@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests;
 
 use Distill\Distill;
-use Distill\Format;
 use Distill\Exception;
+use Distill\Format;
 use Distill\Format\FormatInterface;
 use Distill\Method\Command\Bsdtar;
 use Distill\Method\Command\Cabextract;
@@ -65,7 +67,7 @@ class DistillTest extends TestCase
 
         $notReadableFile = sys_get_temp_dir().'/'.uniqid();
         file_put_contents($notReadableFile, 'test');
-        chmod($notReadableFile, 0000);
+        chmod($notReadableFile, 0o000);
 
         try {
             $this->distill->extract($notReadableFile, $this->getTemporaryPath());
@@ -112,7 +114,7 @@ class DistillTest extends TestCase
         $this->expectException('Distill\\Exception\\IO\\Output\\TargetDirectoryNotWritableException');
 
         $target = sys_get_temp_dir().'/'.uniqid();
-        mkdir($target, 0000);
+        mkdir($target, 0o000);
 
         try {
             $this->distill->extract($this->filesPath.'file_ok.zip', $target);
@@ -565,7 +567,7 @@ class DistillTest extends TestCase
     public function testCanExtractSelfExtracting7zFiles()
     {
         $directories = ['/usr/lib/7zip', '/usr/lib/p7zip', getenv('ProgramFiles').'\\7-Zip'];
-        $modules = array_filter(array_map(fn (string $directory): string => $directory.'/7zCon.sfx', $directories), 'is_file');
+        $modules = array_filter(array_map(fn(string $directory): string => $directory.'/7zCon.sfx', $directories), 'is_file');
         if ([] === $modules || !$this->distill->isFormatSupported(new Format\Simple\Exe())) {
             $this->markTestSkipped('The 7zip module for self-extracting files is not installed');
         }

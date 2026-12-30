@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Format;
 
 use Distill\Format\FormatInterface;
@@ -10,9 +12,7 @@ abstract class AbstractFormatTestCase extends TestCase
     /** @var FormatInterface $format */
     protected $format;
 
-    public function setUp(): void
-    {
-    }
+    public function setUp(): void {}
 
     protected function assertLevelValid($value)
     {

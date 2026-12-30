@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Strategy;
 
 use Distill\File;
@@ -29,14 +31,14 @@ class MinimumSizeTest extends TestCase
     {
         $files = [
             new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
-            new File('test.tgz', new Format\FormatChain([new Format\Composed\TarGz()]))
+            new File('test.tgz', new Format\FormatChain([new Format\Composed\TarGz()])),
         ];
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
         $this->assertEquals('test.tgz', $preferredFiles[0]->getPath());
 
-        array_reverse($files);
+        $files = array_reverse($files);
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
@@ -48,13 +50,13 @@ class MinimumSizeTest extends TestCase
         $files = [
             new File('test.zip', new Format\FormatChain([new Format\Simple\Zip()])),
             new File('test.tgz', new Format\FormatChain([new Format\Composed\TarGz()])),
-            new File('test.tar.gz', new Format\FormatChain([new Format\Composed\TarGz()]))
+            new File('test.tar.gz', new Format\FormatChain([new Format\Composed\TarGz()])),
         ];
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);
 
-        array_reverse($files);
+        $files = array_reverse($files);
 
         $preferredFiles = $this->strategy->getPreferredFilesOrdered($files, []);
         $this->assertInstanceOf('\\Distill\\Format\\Composed\\TarGz', $preferredFiles[0]->getFormatChain()->getChainFormats()[0]);

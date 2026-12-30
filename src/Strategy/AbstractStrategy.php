@@ -60,6 +60,9 @@ abstract class AbstractStrategy implements StrategyInterface
         return $maxSpeed;
     }
 
+    /**
+     * @param MethodInterface[] $methods
+     */
     protected function getMaxUncompressionSpeedFormatChain(FormatChainInterface $formatChain, array $methods): int
     {
         $maxSpeed = MethodInterface::SPEED_LEVEL_LOWEST;

@@ -1,2 +1,17 @@
 # the test files must not be changed when they are checked out on Windows
 * -text
+
+# not included in the packages installed by Composer
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/CODE_OF_CONDUCT.md export-ignore
+/CONTRIBUTING.md export-ignore
+/SECURITY.md export-ignore
+/examples export-ignore
+/phpstan-tests.neon.dist export-ignore
+/phpstan.neon.dist export-ignore
+/phpunit.xml.dist export-ignore
+/samples.sh export-ignore
+/tests export-ignore

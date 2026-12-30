@@ -48,7 +48,7 @@ class Xz extends AbstractFormat
     public static function getSamples(): array
     {
         return [
-            self::SAMPLE_REGULAR => self::getSampleFullPath('file.xz')
+            self::SAMPLE_REGULAR => self::getSampleFullPath('file.xz'),
         ];
     }
 }

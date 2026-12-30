@@ -25,7 +25,7 @@ use Distill\FileInterface;
  */
 class UncompressionSpeed extends AbstractStrategy
 {
-    const STRATEGY_NAME = 'uncompression_speed';
+    public const STRATEGY_NAME = 'uncompression_speed';
 
     /**
      * {@inheritdoc}

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests;
 
 use Distill\Extractor\Util\Filesystem;
@@ -33,14 +35,14 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     public function setUp(): void
     {
-        $this->filesPath = __DIR__ . '/Resources/files/';
+        $this->filesPath = __DIR__.'/Resources/files/';
 
         $this->allFormats = $this->createAll('Format', ['Simple', 'Composed']);
         $this->allMethods = $this->createAll('Method', ['Command', 'Command/Gnome', 'Extension', 'Extension/Pear', 'Native']);
 
         $this->filesystem = new Filesystem();
 
-        $this->temporaryPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid();
+        $this->temporaryPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid();
 
     }
 
@@ -163,10 +165,6 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             }
 
             $keys[$key] = $content;
-        }
-
-        if (empty($keys)) {
-            return false;
         }
 
         $directoryIterator = new \RecursiveDirectoryIterator($directory, \FilesystemIterator::CURRENT_AS_FILEINFO | \FilesystemIterator::SKIP_DOTS);

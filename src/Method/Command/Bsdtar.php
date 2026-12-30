@@ -113,7 +113,8 @@ class Bsdtar extends AbstractCommandMethod implements ListMethodInterface
     public function listEntries(
         string $file,
         Format\FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array {
         if (!$this->canList($format)) {
             throw new OperationNotSupportedException($format, 'list');
@@ -144,7 +145,7 @@ class Bsdtar extends AbstractCommandMethod implements ListMethodInterface
             };
             $time = preg_replace('/\..*$/', '', $properties['time'] ?? '');
 
-            $name = preg_replace_callback('/\\\\([0-7]{3})/', fn (array $code): string => chr(octdec($code[1])), $matches[1]);
+            $name = preg_replace_callback('/\\\\([0-7]{3})/', fn(array $code): string => chr(octdec($code[1])), $matches[1]);
             $this->addEntry($entries, new Entry(
                 $this->isWindows() ? (string) sapi_windows_cp_conv(sapi_windows_cp_get('ansi'), 65001, $name) : $name,
                 $type,

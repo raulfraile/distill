@@ -17,17 +17,17 @@ use Distill\Format\FormatInterface;
 
 interface MethodInterface
 {
-    const SPEED_LEVEL_LOWEST = 0;
-    const SPEED_LEVEL_LOW = 2;
-    const SPEED_LEVEL_MIDDLE = 5;
-    const SPEED_LEVEL_HIGH = 7;
-    const SPEED_LEVEL_HIGHEST = 10;
+    public const SPEED_LEVEL_LOWEST = 0;
+    public const SPEED_LEVEL_LOW = 2;
+    public const SPEED_LEVEL_MIDDLE = 5;
+    public const SPEED_LEVEL_HIGH = 7;
+    public const SPEED_LEVEL_HIGHEST = 10;
 
-    const STABILITY_LEVEL_LOWEST = 0;
-    const STABILITY_LEVEL_LOW = 2;
-    const STABILITY_LEVEL_MIDDLE = 5;
-    const STABILITY_LEVEL_HIGH = 7;
-    const STABILITY_LEVEL_HIGHEST = 10;
+    public const STABILITY_LEVEL_LOWEST = 0;
+    public const STABILITY_LEVEL_LOW = 2;
+    public const STABILITY_LEVEL_MIDDLE = 5;
+    public const STABILITY_LEVEL_HIGH = 7;
+    public const STABILITY_LEVEL_HIGHEST = 10;
 
     /**
      * Extracts the compressed file into the given path.

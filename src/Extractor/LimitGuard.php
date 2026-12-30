@@ -36,8 +36,7 @@ class LimitGuard
         protected string $directory,
         protected ?int $maxSize,
         protected ?int $maxFiles
-    ) {
-    }
+    ) {}
 
     /**
      * Gets the maximum size.
@@ -123,7 +122,7 @@ class LimitGuard
                 }
 
                 $files++;
-                if (0040000 === ($stat['mode'] & 0170000)) {
+                if (0o040000 === ($stat['mode'] & 0o170000)) {
                     $directories[] = $path;
                 } elseif ($stat['nlink'] < 2 || !isset($links[$stat['dev'].':'.$stat['ino']])) {
                     // the contents of a file with several hard links are only stored once

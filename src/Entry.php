@@ -20,9 +20,9 @@ namespace Distill;
  */
 final class Entry
 {
-    const TYPE_FILE = 'file';
-    const TYPE_DIRECTORY = 'directory';
-    const TYPE_LINK = 'link';
+    public const TYPE_FILE = 'file';
+    public const TYPE_DIRECTORY = 'directory';
+    public const TYPE_LINK = 'link';
 
     /**
      * Constructor.
@@ -40,6 +40,5 @@ final class Entry
         public readonly ?int $compressedSize = null,
         public readonly ?\DateTimeImmutable $modificationDate = null,
         public readonly bool $isEncrypted = false
-    ) {
-    }
+    ) {}
 }

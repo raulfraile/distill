@@ -33,32 +33,32 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 {
     use OptionsTrait;
 
-    const TYPE_FILE = 0;
-    const TYPE_HARD_LINK = 1;
-    const TYPE_SYMBOLIC_LINK = 2;
-    const TYPE_CHARACTER_SPECIAL = 3;
-    const TYPE_BLOCK_SPECIAL = 4;
-    const TYPE_DIRECTORY = 5;
-    const TYPE_FIFO = 6;
-    const TYPE_CONTIGUOUS_FILE = 7;
+    public const TYPE_FILE = 0;
+    public const TYPE_HARD_LINK = 1;
+    public const TYPE_SYMBOLIC_LINK = 2;
+    public const TYPE_CHARACTER_SPECIAL = 3;
+    public const TYPE_BLOCK_SPECIAL = 4;
+    public const TYPE_DIRECTORY = 5;
+    public const TYPE_FIFO = 6;
+    public const TYPE_CONTIGUOUS_FILE = 7;
 
     // GNU extensions
-    const TYPE_GNU_LONG_NAME = 'L';
-    const TYPE_GNU_LONG_LINK = 'K';
-    const TYPE_GNU_SPARSE = 'S';
-    const TYPE_GNU_MULTI_VOLUME = 'M';
-    const TYPE_GNU_VOLUME_HEADER = 'V';
+    public const TYPE_GNU_LONG_NAME = 'L';
+    public const TYPE_GNU_LONG_LINK = 'K';
+    public const TYPE_GNU_SPARSE = 'S';
+    public const TYPE_GNU_MULTI_VOLUME = 'M';
+    public const TYPE_GNU_VOLUME_HEADER = 'V';
 
     // POSIX (pax) extensions
-    const TYPE_PAX_HEADER = 'x';
-    const TYPE_PAX_GLOBAL_HEADER = 'g';
+    public const TYPE_PAX_HEADER = 'x';
+    public const TYPE_PAX_GLOBAL_HEADER = 'g';
 
-    const SIZE_HEADER_BLOCK = 512;
+    public const SIZE_HEADER_BLOCK = 512;
 
     /**
      * Metadata, such as long names, is loaded in memory.
      */
-    const MAX_METADATA_SIZE = 8388608;
+    public const MAX_METADATA_SIZE = 8388608;
 
     /**
      * {@inheritdoc}
@@ -95,7 +95,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
      *
      * @throws Exception\IO\Input\FileCorruptedException
      *
-     * @return array
+     * @return array<string, mixed>
      */
     protected function readBlockHeader($fileHandler, string $filename): array
     {
@@ -192,13 +192,13 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
     /**
      * Applies the values of the pax headers to a member. An empty value means that the header is ignored.
-     * @param array    $fields   Member fields.
+     * @param array<string, mixed>    $fields   Member fields.
      * @param string[] $records  Pax records.
      * @param string   $filename Archive file name.
      *
      * @throws Exception\IO\Input\FileCorruptedException
      *
-     * @return array Member fields.
+     * @return array<string, mixed> Member fields.
      */
     protected function applyPaxRecords(array $fields, array $records, string $filename): array
     {
@@ -274,7 +274,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     protected function calculateChecksum(string $headerBlock): int
     {
         $checksum = 0;
-        for ($i = 0; $i<self::SIZE_HEADER_BLOCK; $i++) {
+        for ($i = 0; $i < self::SIZE_HEADER_BLOCK; $i++) {
             if ($i < 148 || $i >= 156) {
                 $checksum += ord($headerBlock[$i]);
             } else {
@@ -539,7 +539,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
     /**
      * Checks whether there is data after the header of a member.
-     * @param array $fields Fields of the member.
+     * @param array<string, mixed> $fields Fields of the member.
      *
      * @return bool
      */
@@ -556,7 +556,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
     /**
      * Checks whether a member is a directory.
-     * @param array $fields Fields of the member.
+     * @param array<string, mixed> $fields Fields of the member.
      *
      * @return bool
      */
@@ -590,7 +590,8 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     public function listEntries(
         string $file,
         FormatInterface $format,
-        #[\SensitiveParameter] ?string $password = null
+        #[\SensitiveParameter]
+        ?string $password = null
     ): array {
         $fileHandler = fopen($file, 'rb');
         $entries = [];
@@ -660,6 +661,9 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
         }
     }
 
+    /**
+     * @param resource $fileHandler File handler.
+     */
     protected function doExtractFile(string $location, $fileHandler, int $size, string $filename): void
     {
         $this->guard?->addBytes($size);
@@ -682,7 +686,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
     /**
      * Restores the permissions, limited by the umask, and the modification date.
      * @param string $location Location of a file or directory.
-     * @param array  $fields   Member fields.
+     * @param array<string, mixed>  $fields   Member fields.
      */
     protected function restoreAttributes(string $location, array $fields): void
     {
@@ -697,7 +701,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
 
         if (null !== $fields['mode']) {
             // without the setuid, setgid and sticky bits
-            @chmod($location, $fields['mode'] & 0777 & ~umask());
+            @chmod($location, $fields['mode'] & 0o777 & ~umask());
         }
 
         // touch() does not always clear the cached date
@@ -720,12 +724,19 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
         }
 
         if (true !== @link($origin, $location)) {
-            throw new \RuntimeException(sprintf(
-                'Failed to create link from "%s" to "%s".', $origin, $location)
+            throw new \RuntimeException(
+                sprintf(
+                    'Failed to create link from "%s" to "%s".',
+                    $origin,
+                    $location
+                )
             );
         }
     }
 
+    /**
+     * @param array<string, mixed> $fields Member fields.
+     */
     protected function doExtractSymLink(string $location, array $fields): void
     {
         $this->prepareLocation($location);

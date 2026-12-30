@@ -26,7 +26,7 @@ class Filesystem
      */
     public function mkdir(string $directory): void
     {
-        if (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
+        if (!is_dir($directory) && !@mkdir($directory, 0o777, true) && !is_dir($directory)) {
             throw $this->createException(sprintf('Could not create the directory "%s"', $directory));
         }
     }
@@ -109,7 +109,7 @@ class Filesystem
             $removed = @unlink($path);
             if (!$removed && '\\' === DIRECTORY_SEPARATOR) {
                 // on Windows, links to directories are removed with rmdir(), and read-only files cannot be removed
-                $removed = is_link($path) ? @rmdir($path) : @chmod($path, 0666) && @unlink($path);
+                $removed = is_link($path) ? @rmdir($path) : @chmod($path, 0o666) && @unlink($path);
             }
         } else {
             return false;
@@ -159,7 +159,7 @@ class Filesystem
     {
         $directory = $parent.DIRECTORY_SEPARATOR.'.distill-'.bin2hex(random_bytes(10));
         // it fails if it already exists
-        if (!@mkdir($directory, 0700)) {
+        if (!@mkdir($directory, 0o700)) {
             throw $this->createException(sprintf('Could not create the directory "%s"', $directory));
         }
 
@@ -182,9 +182,9 @@ class Filesystem
     {
         $stat = lstat($directory);
         // some directories cannot be read, even by their owner
-        $isAccessible = 0700 === ($stat['mode'] & 0700);
+        $isAccessible = 0o700 === ($stat['mode'] & 0o700);
         if (!$isAccessible) {
-            @chmod($directory, 0700);
+            @chmod($directory, 0o700);
         }
 
         $isRemoved = false;
@@ -193,13 +193,13 @@ class Filesystem
             $path = $file->getPathname();
             $name = $prefix.$file->getFilename();
             $fileStat = lstat($path);
-            $type = $fileStat['mode'] & 0170000;
+            $type = $fileStat['mode'] & 0o170000;
 
             // files, directories and links. Windows has other types, but they are not dangerous
-            $isAllowed = in_array($type, [0100000, 0040000, 0120000], true) || '\\' === DIRECTORY_SEPARATOR;
+            $isAllowed = in_array($type, [0o100000, 0o040000, 0o120000], true) || '\\' === DIRECTORY_SEPARATOR;
             if (!$isAllowed || (null !== $isExcluded && $isExcluded($name))) {
                 $isRemoved = true;
-                0040000 === $type ? $this->removeTemporaryDirectory($path) : $this->remove($path);
+                0o040000 === $type ? $this->removeTemporaryDirectory($path) : $this->remove($path);
                 continue;
             }
 
@@ -208,11 +208,11 @@ class Filesystem
                 @lchgrp($path, $gid);
             }
 
-            if (0100000 === $type && 0 !== ($fileStat['mode'] & 06000)) {
-                if (!@chmod($path, $fileStat['mode'] & 0777)) {
+            if (0o100000 === $type && 0 !== ($fileStat['mode'] & 0o6000)) {
+                if (!@chmod($path, $fileStat['mode'] & 0o777)) {
                     throw $this->createException(sprintf('Could not change the permissions of "%s"', $path));
                 }
-            } elseif (0040000 === $type) {
+            } elseif (0o040000 === $type) {
                 $this->secureDirectory($path, $name.'/', $uid, $gid, $isExcluded);
             }
         }
@@ -221,7 +221,7 @@ class Filesystem
             @touch($directory, $stat['mtime']);
         }
         if (!$isAccessible) {
-            @chmod($directory, $stat['mode'] & 0777);
+            @chmod($directory, $stat['mode'] & 0o777);
         }
         clearstatcache(true, $directory);
     }
@@ -252,10 +252,10 @@ class Filesystem
             }
 
             clearstatcache(true, $path);
-            $permissions = fileperms($path) & 0777;
+            $permissions = fileperms($path) & 0o777;
             $modificationTime = filemtime($path);
             // moving a directory needs permission to write in it
-            @chmod($path, $permissions | 0700);
+            @chmod($path, $permissions | 0o700);
 
             if (is_dir($targetPath)) {
                 $this->moveContents($path, $targetPath);
@@ -279,7 +279,7 @@ class Filesystem
             return;
         }
 
-        @chmod($directory, 0700);
+        @chmod($directory, 0o700);
         foreach (new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS) as $file) {
             $this->makeAccessible($file->getPathname());
         }
@@ -313,7 +313,7 @@ class Filesystem
     {
         clearstatcache(true, $source);
         @touch($target, filemtime($source));
-        @chmod($target, fileperms($source) & 0777);
+        @chmod($target, fileperms($source) & 0o777);
         // touch() does not always clear the cached date
         clearstatcache(true, $target);
     }

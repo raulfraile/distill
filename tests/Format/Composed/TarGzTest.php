@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Format\Composed;
 
-use Distill\Format\COmposed\TarGz;
+use Distill\Format\Composed\TarGz;
 use Distill\Tests\Format\AbstractFormatTestCase;
 
 class TarGzTest extends AbstractFormatTestCase

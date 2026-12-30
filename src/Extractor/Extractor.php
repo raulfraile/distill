@@ -111,7 +111,7 @@ class Extractor implements ExtractorInterface
         $this->checkFormats($source, $formats);
 
         return $this->run($source, $options, function (string $source) use ($target, $formats): bool {
-            return $this->extractToTarget($target, fn (string $target): bool => $this->extractChain($source, $target, $formats));
+            return $this->extractToTarget($target, fn(string $target): bool => $this->extractChain($source, $target, $formats));
         });
     }
 
@@ -140,7 +140,7 @@ class Extractor implements ExtractorInterface
         $this->checkFormats($source, [$format]);
 
         return $this->run($source, $options, function (string $source) use ($target, $format): bool {
-            return $this->extractToTarget($target, fn (string $target): bool => $this->extractDetectedFormat($source, $target, $format));
+            return $this->extractToTarget($target, fn(string $target): bool => $this->extractDetectedFormat($source, $target, $format));
         });
     }
 
@@ -183,7 +183,7 @@ class Extractor implements ExtractorInterface
 
                 return null === $this->options
                     ? $entries
-                    : array_values(array_filter($entries, fn (Entry $entry): bool => $this->options->matches($entry->name)));
+                    : array_values(array_filter($entries, fn(Entry $entry): bool => $this->options->matches($entry->name)));
             } finally {
                 $this->filesystem->removeTemporaryDirectory($this->workDirectory);
             }
@@ -303,7 +303,7 @@ class Extractor implements ExtractorInterface
         }
 
         $success = false;
-        for ($i = 0, $methodsCount = count($this->methods); $i<$methodsCount && false === $success; $i++) {
+        for ($i = 0, $methodsCount = count($this->methods); $i < $methodsCount && false === $success; $i++) {
             $method = $this->methods[$i];
 
             if ($method->isSupported() && $method->isFormatSupported($format)) {
@@ -355,8 +355,8 @@ class Extractor implements ExtractorInterface
             if ($method instanceof ListMethodInterface && $options->hasLimits() && !$isCompressor && !$method instanceof Bsdtar) {
                 // reject it before writing anything if it is already known that it exceeds the limits
                 $entries = $this->listWithOptions($method, $source, $format, $options);
-                $size = array_sum(array_map(fn (Entry $entry): int => $entry->size ?? 0, $entries));
-                $files = array_filter($entries, fn (Entry $entry): bool => !$this->isRoot($entry));
+                $size = array_sum(array_map(fn(Entry $entry): int => $entry->size ?? 0, $entries));
+                $files = array_filter($entries, fn(Entry $entry): bool => !$this->isRoot($entry));
                 $guard->check($size, count($files));
             }
 
@@ -403,10 +403,10 @@ class Extractor implements ExtractorInterface
     {
         $methods = $this->methods;
         // the native gzip method is exact too, but very slow
-        $getOrder = fn (MethodInterface $method): int => $method instanceof AbstractCommandMethod
+        $getOrder = fn(MethodInterface $method): int => $method instanceof AbstractCommandMethod
             ? 1
             : ($method instanceof GzipExtractor ? 2 : 0);
-        usort($methods, fn (MethodInterface $a, MethodInterface $b): int => $getOrder($a) <=> $getOrder($b));
+        usort($methods, fn(MethodInterface $a, MethodInterface $b): int => $getOrder($a) <=> $getOrder($b));
 
         return $methods;
     }

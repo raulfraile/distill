@@ -33,29 +33,38 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
 {
     use OptionsTrait;
 
-    const COMPRESSION_TYPE_NON_COMPRESSED = 0x00;
-    const COMPRESSION_TYPE_FIXED_HUFFMAN = 0x01;
-    const COMPRESSION_TYPE_DYNAMIC_HUFFMAN = 0x02;
+    public const COMPRESSION_TYPE_NON_COMPRESSED = 0x00;
+    public const COMPRESSION_TYPE_FIXED_HUFFMAN = 0x01;
+    public const COMPRESSION_TYPE_DYNAMIC_HUFFMAN = 0x02;
 
-    const HLIT_BITS = 5;
-    const HDIST_BITS = 5;
-    const HCLEN_BITS = 4;
+    public const HLIT_BITS = 5;
+    public const HDIST_BITS = 5;
+    public const HCLEN_BITS = 4;
 
-    const HLIT_INITIAL_VALUE = 257;
-    const HDIST_INITIAL_VALUE = 1;
-    const HCLEN_INITIAL_VALUE = 4;
+    public const HLIT_INITIAL_VALUE = 257;
+    public const HDIST_INITIAL_VALUE = 1;
+    public const HCLEN_INITIAL_VALUE = 4;
 
+    /**
+     * @var int[]
+     */
     protected array $codeLenghtsOrders = [
         16, 17, 18, 0, 8, 7, 9, 6, 10, 5,
         11, 4, 12, 3, 13, 2, 14, 1, 15,
     ];
 
+    /**
+     * @var int[]
+     */
     protected array $distanceBase = [
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97,
         129, 193, 257, 385, 513, 769, 1025, 1537, 2049,
         3073, 4097, 6145, 8193, 12289, 16385, 24577,
     ];
 
+    /**
+     * @var int[]
+     */
     protected array $lengthBase = [
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17,
         19, 23, 27, 31, 35, 43, 51, 59, 67, 83,
@@ -303,7 +312,7 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
                 array_fill_keys(range(256, 279), 7),
                 array_fill_keys(range(280, 287), 8)
             )),
-            HuffmanTree::createFromLengths(array_fill_keys(range(0, 31), 5))
+            HuffmanTree::createFromLengths(array_fill_keys(range(0, 31), 5)),
         ];
     }
 
@@ -367,7 +376,7 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
 
         return [
             HuffmanTree::createFromLengths(array_slice($literalAndDistanceLengths, 0, $literalsNumber)),
-            HuffmanTree::createFromLengths(array_slice($literalAndDistanceLengths, $literalsNumber))
+            HuffmanTree::createFromLengths(array_slice($literalAndDistanceLengths, $literalsNumber)),
         ];
     }
 
@@ -399,7 +408,7 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
         if ($value >= 0 && $value <= 1) {
             return 0;
         } elseif ($value >= 2 && $value <= 29) {
-            return ($value >> 1) -1;
+            return ($value >> 1) - 1;
         } else {
             throw new \UnexpectedValueException('Invalid value');
         }

@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace Distill\Format\Simple;
 
-
 class Deb extends Ar
 {
     /**

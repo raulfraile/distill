@@ -23,8 +23,11 @@
         "php": ">=8.2"
     },
     "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.90",
         "mockery/mockery": "^1.6",
         "pear/archive_tar": "^1.6",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^11.5"
     },
     "suggest": {
@@ -35,8 +38,14 @@
         "ext-zlib": "Allows to uncompress gzip files using the zlib functions",
         "pear/archive_tar": "Allows to uncompress tar files using Archive_Tar"
     },
-    "archive": {
-        "exclude": ["/tests", "/examples", "/.github", "/CONTRIBUTING.md"]
+    "scripts": {
+        "test": "phpunit",
+        "analyse": [
+            "phpstan analyse",
+            "phpstan analyse --configuration=phpstan-tests.neon.dist"
+        ],
+        "cs": "php-cs-fixer check --diff",
+        "cs-fix": "php-cs-fixer fix"
     },
     "support": {
         "issues": "https://github.com/raulfraile/distill/issues"

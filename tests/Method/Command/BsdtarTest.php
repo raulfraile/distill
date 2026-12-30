@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Distill\Tests\Method\Command;
 
 use Distill\Entry;
@@ -100,7 +102,7 @@ class BsdtarTest extends AbstractMethodTestCase
 
         if ('Darwin' !== PHP_OS_FAMILY) {
             // 7zip changes there the way in which the accents are encoded
-            $this->assertSame([$name], array_map(fn (Entry $entry): string => $entry->name, $this->method->listEntries($file, $format)));
+            $this->assertSame([$name], array_map(fn(Entry $entry): string => $entry->name, $this->method->listEntries($file, $format)));
         }
 
         $target = $this->getTemporaryPath().'/target';
@@ -113,7 +115,7 @@ class BsdtarTest extends AbstractMethodTestCase
     {
         $cpio = '';
         foreach ([$member => 'contents', 'TRAILER!!!' => ''] as $path => $contents) {
-            $mode = '' === $contents ? 0 : 0100644;
+            $mode = '' === $contents ? 0 : 0o100644;
             $fields = [1, $mode, 0, 0, 1, 1000000000, strlen($contents), 0, 0, 0, 0, strlen($path) + 1, 0];
             $header = '070701'.vsprintf(str_repeat('%08X', 13), $fields).$path."\0";
             $cpio .= str_pad($header, 4 * (int) ceil(strlen($header) / 4), "\0");

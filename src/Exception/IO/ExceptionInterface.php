@@ -18,6 +18,4 @@ use Distill\Exception\ExceptionInterface as BaseExceptionInterface;
 /**
  * IOException interface for file and input/output stream related exceptions thrown by the library.
  */
-interface ExceptionInterface extends BaseExceptionInterface
-{
-}
+interface ExceptionInterface extends BaseExceptionInterface {}

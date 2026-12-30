@@ -13,6 +13,10 @@ declare(strict_types=1);
 
 namespace Distill\Format;
 
+/**
+ * @implements \ArrayAccess<int, FormatInterface>
+ * @implements \IteratorAggregate<int, FormatInterface>
+ */
 class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \IteratorAggregate
 {
     /**
@@ -105,6 +109,8 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
 
     /**
      * {@inheritdoc}
+     *
+     * @return \ArrayIterator<int, FormatInterface>
      */
     public function getIterator(): \ArrayIterator
     {

@@ -59,7 +59,7 @@ class Bz2 extends AbstractFormat
     public static function getSamples(): array
     {
         return [
-            self::SAMPLE_REGULAR => self::getSampleFullPath('file.bz2')
+            self::SAMPLE_REGULAR => self::getSampleFullPath('file.bz2'),
         ];
     }
 }
