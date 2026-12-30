@@ -1,9 +1,16 @@
-# Distill: Smart compressed files extractor for PHP
+<p align="center">
+  <img src="doc/images/logo.svg" width="128" height="128" alt="">
+</p>
+
+<h1 align="center">Distill</h1>
+
+<div align="center">
 
 [![Tests](https://github.com/raulfraile/distill/actions/workflows/tests.yml/badge.svg)](https://github.com/raulfraile/distill/actions/workflows/tests.yml)
 [![Latest Stable Version](https://poser.pugx.org/raulfraile/distill/v/stable.png)](https://packagist.org/packages/raulfraile/distill)
 [![Total Downloads](https://poser.pugx.org/raulfraile/distill/downloads.png)](https://packagist.org/packages/raulfraile/distill)
-[![Latest Unstable Version](https://poser.pugx.org/raulfraile/distill/v/unstable.png)](https://packagist.org/packages/raulfraile/distill)
+
+</div>
 
 Distill extracts files from compressed archives.
 
