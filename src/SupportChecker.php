@@ -67,7 +67,7 @@ class SupportChecker implements SupportCheckerInterface
         for ($i = 0, $methodsCount = count($this->methods); $i < $methodsCount && false === $supported; $i++) {
             $method = $this->methods[$i];
 
-            $supported = $method->isSupported() && $method->isFormatSupported($format);
+            $supported = $method->isFormatSupported($format) && $method->isSupported();
         }
 
         if (false === $supported && $format instanceof ComposedFormatInterface) {

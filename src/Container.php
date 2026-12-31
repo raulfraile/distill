@@ -140,10 +140,8 @@ class Container
                 continue;
             }
 
-            $method = new $methodClass();
-            if ($method->isSupported()) {
-                $this->methods[] = $method;
-            }
+            // whether it is supported is checked when it is needed, as looking for all the commands is slow
+            $this->methods[] = new $methodClass();
         }
 
         usort($this->methods, function (MethodInterface $method1, MethodInterface $method2) {

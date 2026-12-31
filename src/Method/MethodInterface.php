@@ -63,8 +63,9 @@ interface MethodInterface
     public static function getClass(): string;
 
     /**
-     * Gets the uncompression speed level for the format.
-     * @param FormatInterface $format Format.
+     * Gets the uncompression speed level for the format. The methods with the highest level are used first, so the ones that
+     * lose information, such as the links, should have a low level even if they are fast.
+     * @param FormatInterface $format Format, NULL for the general level.
      *
      * @return integer Uncompression speed level (0: low, 10: high)
      */

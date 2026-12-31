@@ -46,17 +46,63 @@ class Zlib extends AbstractMethod implements OptionsMethodInterface
             $originalFilename = pathinfo($file, PATHINFO_FILENAME);
         }
 
-        $source = gzopen($file, 'rb');
-
         $this->getFilesystem()->mkdir($target);
-        $destination = fopen($target.DIRECTORY_SEPARATOR.$originalFilename, 'w');
+        $location = $target.DIRECTORY_SEPARATOR.$originalFilename;
+        $source = fopen($file, 'rb');
+        $destination = fopen($location, 'wb');
+        if (false === $source || false === $destination) {
+            throw new \RuntimeException(sprintf('Failed to write "%s"', $location));
+        }
 
-        $bytes = $this->copyStream($source, $destination);
+        $isValid = false;
+        try {
+            // a file may contain several members, one after the other
+            do {
+                $this->extractMember($file, $source, $destination);
+                $position = ftell($source);
+                $isLast = "\x1f\x8b" !== fread($source, 2);
+                fseek($source, $position);
+            } while (!$isLast);
+            $isValid = true;
+        } finally {
+            fclose($source);
+            fclose($destination);
+            if (!$isValid) {
+                $this->getFilesystem()->remove($location);
+            }
+        }
 
-        gzclose($source);
-        fclose($destination);
+        return true;
+    }
 
-        return $bytes > 0;
+    /**
+     * Extracts a member. gzopen() is not used because it does not report the files that are corrupt or truncated.
+     * @param string   $file        File name.
+     * @param resource $source      Source, placed at the start of the member. It is left after its end.
+     * @param resource $destination Destination.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException
+     */
+    private function extractMember(string $file, $source, $destination): void
+    {
+        $start = ftell($source);
+        $context = inflate_init(ZLIB_ENCODING_GZIP);
+
+        do {
+            // each byte can become 1 KB, so it is read in small parts
+            $data = fread($source, 8192);
+            $contents = '' === $data || false === $data ? false : @inflate_add($context, $data);
+            if (false === $contents) {
+                throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH);
+            }
+
+            $this->guard?->addBytes(strlen($contents));
+            if (strlen($contents) !== fwrite($destination, $contents)) {
+                throw new \RuntimeException('Failed to write the extracted file');
+            }
+        } while (ZLIB_STREAM_END !== inflate_get_status($context));
+
+        fseek($source, $start + inflate_get_read_len($context));
     }
 
     /**
@@ -84,7 +130,8 @@ class Zlib extends AbstractMethod implements OptionsMethodInterface
      */
     public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
-        return MethodInterface::SPEED_LEVEL_LOW;
+        // there is no need to run a command
+        return MethodInterface::SPEED_LEVEL_HIGHEST;
     }
 
     public function isFormatSupported(Format\FormatInterface $format): bool

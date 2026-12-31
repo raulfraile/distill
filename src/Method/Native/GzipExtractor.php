@@ -107,7 +107,9 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
                 }
 
                 $hash = hash_init('crc32b');
-                (new Inflater($fileHandler, function (string $data) use ($hash, $destination): void {
+                $size = 0;
+                (new Inflater($fileHandler, function (string $data) use ($hash, $destination, &$size): void {
+                    $size += strlen($data);
                     $this->guard?->addBytes(strlen($data));
                     hash_update($hash, $data);
                     if (strlen($data) !== fwrite($destination, $data)) {
@@ -115,8 +117,8 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
                     }
                 }))->inflate();
 
-                $footer = unpack('Vcrc/Visize', FileHeader::readBytes($fileHandler, 8));
-                if ($footer['crc'] !== hexdec(hash_final($hash))) {
+                $footer = unpack('Vcrc/Vsize', FileHeader::readBytes($fileHandler, 8));
+                if ($footer['crc'] !== hexdec(hash_final($hash)) || $footer['size'] !== ($size & 0xFFFFFFFF)) {
                     throw new Exception\IO\Input\FileCorruptedException($filename);
                 }
             } while ($this->hasMoreMembers($fileHandler));

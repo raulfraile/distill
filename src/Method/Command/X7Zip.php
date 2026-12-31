@@ -165,7 +165,16 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
      */
     public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
-        return MethodInterface::SPEED_LEVEL_HIGHEST;
+        // it supports many formats, but there are faster methods for these ones
+        return $format instanceof Format\Simple\Tar
+            || $format instanceof Format\Simple\Gz
+            || $format instanceof Format\Simple\Bz2
+            || $format instanceof Format\Simple\Xz
+            || $format instanceof Format\Simple\Lzma
+            || $format instanceof Format\Simple\Zst
+            || $format instanceof Format\Simple\Z
+            ? MethodInterface::SPEED_LEVEL_MIDDLE
+            : MethodInterface::SPEED_LEVEL_HIGHEST;
     }
 
     /**
@@ -175,7 +184,7 @@ class X7Zip extends AbstractCommandMethod implements ListMethodInterface
     {
         foreach (self::FORMATS as $class => $pattern) {
             if ($format instanceof $class) {
-                if (!preg_match('/\s(?:'.$pattern.')\b/i', $this->getAvailableFormats())) {
+                if (!$this->isSupported() || !preg_match('/\s(?:'.$pattern.')\b/i', $this->getAvailableFormats())) {
                     return false;
                 }
 

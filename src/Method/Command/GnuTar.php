@@ -110,16 +110,16 @@ class GnuTar extends AbstractCommandMethod
      */
     public function isFormatSupported(?Format\FormatInterface $format = null): bool
     {
-        if (null === $format || !$this->isSupported()) {
+        $class = null === $format ? '' : $format::getClass();
+        if ((!$format instanceof Format\Simple\Tar && !isset(self::COMPRESSIONS[$class])) || !$this->isSupported()) {
             return false;
         }
 
-        $class = $format::getClass();
         if (isset(self::COMPRESSIONS[$class])) {
             return $this->supportedCompressions[$class] ??= $this->isCompressionSupported($class);
         }
 
-        return $format instanceof Format\Simple\Tar;
+        return true;
     }
 
     /**

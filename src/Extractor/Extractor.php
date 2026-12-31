@@ -23,6 +23,7 @@ use Distill\Exception\Method\OperationNotSupportedException;
 use Distill\ExtractOptions;
 use Distill\Extractor\Util\Filesystem;
 use Distill\Format\ComposedFormatInterface;
+use Distill\Format\FormatChain;
 use Distill\Format\FormatChainInterface;
 use Distill\Format\FormatInterface;
 use Distill\Format\Simple\Bz2;
@@ -36,6 +37,7 @@ use Distill\Format\Simple\Zst;
 use Distill\Method\AbstractMethod;
 use Distill\Method\Command\AbstractCommandMethod;
 use Distill\Method\Command\Bsdtar;
+use Distill\Method\Extension\PharData;
 use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
 use Distill\Method\Native\GzipExtractor;
@@ -408,11 +410,20 @@ class Extractor implements ExtractorInterface
         }
 
         $success = false;
-        for ($i = 0, $methodsCount = count($this->methods); $i < $methodsCount && false === $success; $i++) {
-            $method = $this->methods[$i];
+        foreach ($this->getMethodsByLevel($format) as $method) {
+            if (!$method->isFormatSupported($format) || !$method->isSupported()) {
+                continue;
+            }
 
-            if ($method->isSupported() && $method->isFormatSupported($format)) {
-                $success = $method->extract($source, $target, $format);
+            if ($method instanceof PharData && $format instanceof ComposedFormatInterface
+                && $this->supportChecker->isFormatChainSupported(new FormatChain($format->getComposedFormats()))) {
+                // it does not keep the links, and the methods for each part may do it
+                continue;
+            }
+
+            $success = $method->extract($source, $target, $format);
+            if ($success) {
+                break;
             }
         }
 
@@ -447,9 +458,9 @@ class Extractor implements ExtractorInterface
         }
 
         $isAnyMethod = false;
-        foreach ($this->getExactMethodsFirst() as $method) {
-            if (!$method instanceof OptionsMethodInterface || !$method->isSupported()
-                || !$method->isFormatSupported($format) || !$method->supportsOptions($format, $options)) {
+        foreach ($this->getExactMethodsFirst($format) as $method) {
+            if (!$method instanceof OptionsMethodInterface || !$method->isFormatSupported($format)
+                || !$method->isSupported() || !$method->supportsOptions($format, $options)) {
                 continue;
             }
 
@@ -536,9 +547,9 @@ class Extractor implements ExtractorInterface
      *
      * @return MethodInterface[]
      */
-    protected function getExactMethodsFirst(): array
+    protected function getExactMethodsFirst(FormatInterface $format): array
     {
-        $methods = $this->methods;
+        $methods = $this->getMethodsByLevel($format);
         // the native methods that uncompress are exact too, but slower than the commands
         $getOrder = fn(MethodInterface $method): int => match (true) {
             $method instanceof AbstractCommandMethod => 1,
@@ -546,6 +557,20 @@ class Extractor implements ExtractorInterface
             default => 0,
         };
         usort($methods, fn(MethodInterface $a, MethodInterface $b): int => $getOrder($a) <=> $getOrder($b));
+
+        return $methods;
+    }
+
+    /**
+     * Gets the methods, starting from the ones with the highest level for a format.
+     * @param FormatInterface $format
+     *
+     * @return MethodInterface[]
+     */
+    private function getMethodsByLevel(FormatInterface $format): array
+    {
+        $methods = $this->methods;
+        usort($methods, fn(MethodInterface $a, MethodInterface $b): int => $b::getUncompressionSpeedLevel($format) <=> $a::getUncompressionSpeedLevel($format));
 
         return $methods;
     }
@@ -674,13 +699,13 @@ class Extractor implements ExtractorInterface
             return [new Entry($name ?? pathinfo($source, PATHINFO_FILENAME), Entry::TYPE_FILE, null, filesize($source))];
         }
 
-        foreach ($this->getExactMethodsFirst() as $method) {
+        foreach ($this->getExactMethodsFirst($format) as $method) {
             if ($method instanceof Bsdtar && $this->options?->hasLimits()) {
                 // it uncompresses everything, and there is no way to limit that
                 continue;
             }
 
-            if ($method instanceof ListMethodInterface && $method->isSupported() && $method->isFormatSupported($format)) {
+            if ($method instanceof ListMethodInterface && $method->isFormatSupported($format) && $method->isSupported()) {
                 return null === $this->options
                     ? $method->listEntries($source, $format)
                     : $this->listWithOptions($method, $source, $format, $this->options);

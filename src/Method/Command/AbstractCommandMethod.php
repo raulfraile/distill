@@ -32,6 +32,13 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
     use OptionsTrait;
 
     /**
+     * Paths of the commands, or FALSE if they are not installed, for each value of the PATH variable. They are shared by all
+     * the objects, as each search runs a process.
+     * @var array<string, array<string, string|false>>
+     */
+    private static array $commands = [];
+
+    /**
      * Commands supported on Windows, and their directories inside the one for programs.
      */
     private const WINDOWS_DIRECTORIES = [
@@ -64,15 +71,27 @@ abstract class AbstractCommandMethod extends AbstractMethod implements OptionsMe
             return false;
         }
 
-        exec('command -v '.$command.' 2>&1', $output, $code);
-
-        if (0 != $code) {
+        $path = self::$commands[(string) getenv('PATH')][$command] ??= $this->findCommand($command);
+        if (false === $path) {
             return false;
         }
 
-        $binaryPath = $output[0];
+        $binaryPath = $path;
 
         return true;
+    }
+
+    /**
+     * Finds a command.
+     * @param string $command Command.
+     *
+     * @return string|false Path, FALSE if it is not installed.
+     */
+    private function findCommand(string $command): string|false
+    {
+        exec('command -v '.$command.' 2>&1', $output, $code);
+
+        return 0 === $code ? $output[0] : false;
     }
 
     /**
