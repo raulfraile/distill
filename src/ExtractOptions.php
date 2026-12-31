@@ -21,6 +21,11 @@ use Distill\Exception\InvalidArgumentException;
 final class ExtractOptions
 {
     /**
+     * Name of the only file to select, NULL to use the patterns.
+     */
+    private ?string $entry = null;
+
+    /**
      * Constructor.
      * @param int|null       $maxSize  Maximum size of all the extracted files, in bytes.
      * @param int|null       $maxFiles Maximum number of extracted files, including directories and links.
@@ -111,7 +116,7 @@ final class ExtractOptions
      */
     public function hasFilters(): bool
     {
-        return [] !== $this->include || [] !== $this->exclude;
+        return null !== $this->entry || [] !== $this->include || [] !== $this->exclude;
     }
 
     /**
@@ -125,6 +130,28 @@ final class ExtractOptions
     }
 
     /**
+     * Creates the same options to select a single file by its exact name, where `*` and `?` are normal characters.
+     * There is no limit of files, as the directories of the file would count.
+     * @param string $name Name of the file.
+     *
+     * @internal
+     *
+     * @throws InvalidArgumentException
+     *
+     * @return self
+     */
+    public function forEntry(string $name): self
+    {
+        $options = new self($this->maxSize, null, $this->maxRatio, $this->include, $this->exclude, $this->password, $this->sha256);
+        $options->entry = $this->normalize($name);
+        if ('' === $options->entry) {
+            throw new InvalidArgumentException('name', 'It must be the name of a file');
+        }
+
+        return $options;
+    }
+
+    /**
      * Checks whether a file must be extracted.
      * @param string $name Path inside the compressed file.
      *
@@ -132,6 +159,10 @@ final class ExtractOptions
      */
     public function matches(string $name): bool
     {
+        if (null !== $this->entry && $this->normalize($name) !== $this->entry) {
+            return false;
+        }
+
         return ([] === $this->include || $this->matchesAny($this->include, $name)) && !$this->isExcluded($name);
     }
 

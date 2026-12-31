@@ -18,6 +18,7 @@ Features:
 
 * Extract files from more than 40 [formats](#formats): `zip`, `rar`, `7z`, `tar`, `tar.gz`, `tar.xz`, `tar.zst`, `iso`...
 * Extract only [some files](#extract-some-files), [encrypted files](#passwords), and [list](#list-the-contents) the contents.
+* [Read a single file](#read-a-single-file) without extracting the others.
 * Set [limits](#limits) to extract untrusted files.
 * Different decompression methods under the hood: PHP extensions, command line binaries, third-party libraries and even fallback methods in plain PHP.
 * Strategy to choose the right file in case there are more than one available format. Strategies can be
@@ -54,6 +55,7 @@ There are some differences with other systems:
   filtered.
 * `modificationDate` is `null` for the entries listed by `7z` or `unrar`.
 * Files that contain symbolic links may fail, as Windows restricts who can create them.
+* Files whose names have characters that Windows does not allow, such as `?` or `*`, cannot be extracted or read.
 
 ## Installation
 
@@ -147,6 +149,29 @@ $distill->extract('path/to/file.zip', 'path/to/target', options: new ExtractOpti
 * `*` and `?` match any characters except `/`. `**` matches directories at any level.
 * A pattern that matches a directory applies to everything inside.
 * The limits only take into account the selected files.
+* There must be a method that can list the format, so it is not possible with `phar` and `shar` files, and
+  `ar` files need `bsdtar`.
+
+## Read a single file
+
+`read()` returns the contents of a file, and `readStream()` a stream, for files that may not fit in memory:
+
+```php
+$xml = $distill->read('order.docx', 'word/document.xml');
+
+$stream = $distill->readStream('backup.tar.gz', 'database/dump.sql');
+while (false !== $line = fgets($stream)) {
+    // ...
+}
+fclose($stream);
+```
+
+* The name is the one that `listEntries()` returns. It is not a pattern, so `*` and `?` are normal characters.
+* They accept the same [options](#limits) as `extract()`, except `maxFiles`, which is ignored. Only the requested file counts for
+  `maxSize` and `maxRatio`.
+* `EntryNotFoundException` is thrown if there is no such file, or if it is a directory or a link.
+* The file is extracted to a private temporary directory, which is deleted before you get the contents. To read many files, it
+  is faster to extract them with `include`, mainly if the format is `tar.gz` or similar: it has to be uncompressed each time.
 * There must be a method that can list the format, so it is not possible with `phar` and `shar` files, and
   `ar` files need `bsdtar`.
 

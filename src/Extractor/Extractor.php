@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Distill\Extractor;
 
 use Distill\Entry;
+use Distill\Exception\IO\Input\EntryNotFoundException;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\FileFormatNotSupportedException;
 use Distill\Exception\IO\Input\LimitExceededException;
@@ -188,6 +189,108 @@ class Extractor implements ExtractorInterface
                 $this->filesystem->removeTemporaryDirectory($this->workDirectory);
             }
         });
+    }
+
+    /**
+     * Opens a single file of a compressed file.
+     * @param string               $source      Source file.
+     * @param string               $name        Name of the file to open.
+     * @param FormatChainInterface $chainFormat Formats.
+     * @param bool                 $isDetected  Whether the format was detected from the contents.
+     * @param ExtractOptions       $options     Options that only select that file.
+     *
+     * @throws EntryNotFoundException
+     * @throws FileCorruptedException
+     * @throws FileFormatNotSupportedException
+     * @throws LimitExceededException
+     * @throws PasswordException
+     * @throws OperationNotSupportedException
+     *
+     * @return resource
+     */
+    public function openEntry(
+        string $source,
+        string $name,
+        FormatChainInterface $chainFormat,
+        bool $isDetected,
+        ExtractOptions $options
+    ) {
+        $directory = $this->filesystem->createPrivateDirectory(sys_get_temp_dir());
+        $target = $directory.DIRECTORY_SEPARATOR.'entry';
+
+        try {
+            $success = $isDetected
+                ? $this->extractDetected($source, $target, $chainFormat->getChainFormats()[0], $options)
+                : $this->extract($source, $target, $chainFormat, $options);
+            if (!$success) {
+                throw new FileCorruptedException($source);
+            }
+
+            $file = $this->findOnlyFile($target) ?? throw new EntryNotFoundException($source, $name);
+
+            return $this->openTemporaryFile($file);
+        } finally {
+            $this->filesystem->removeTemporaryDirectory($directory);
+        }
+    }
+
+    /**
+     * Finds the only regular file of a directory and its subdirectories. Its name may not be the original one, as some
+     * systems do not allow all the characters.
+     * @param string $directory
+     *
+     * @return string|null NULL if there is none, or more than one.
+     */
+    private function findOnlyFile(string $directory): ?string
+    {
+        $found = null;
+        // links are not followed, as they could point to any file of the system
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)
+        );
+        /** @var \SplFileInfo $file */
+        foreach ($iterator as $file) {
+            if ($file->isLink() || !$file->isFile()) {
+                continue;
+            }
+            if (null !== $found) {
+                return null;
+            }
+            $found = $file->getPathname();
+        }
+
+        return $found;
+    }
+
+    /**
+     * Opens a file that is going to be deleted.
+     * @param string $file
+     *
+     * @return resource
+     */
+    private function openTemporaryFile(string $file)
+    {
+        // the original permissions may not allow to read it
+        @chmod($file, 0o600);
+        $stream = fopen($file, 'rb');
+        if (false === $stream) {
+            throw new \RuntimeException('Failed to open the extracted file');
+        }
+
+        if ('\\' !== DIRECTORY_SEPARATOR) {
+            // the contents are available until it is closed, although the file is deleted
+            return $stream;
+        }
+
+        // Windows does not delete open files
+        $copy = tmpfile();
+        if (false === $copy || false === stream_copy_to_stream($stream, $copy)) {
+            throw new \RuntimeException('Failed to copy the extracted file');
+        }
+        fclose($stream);
+        rewind($copy);
+
+        return $copy;
     }
 
     /**

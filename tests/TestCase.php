@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Distill\Tests;
 
+use Distill\Distill;
 use Distill\Extractor\Util\Filesystem;
 use Distill\Format\FormatInterface;
+use Distill\Method\Command\Unshar;
 use Distill\Method\MethodInterface;
 
 abstract class TestCase extends \PHPUnit\Framework\TestCase
@@ -102,6 +104,52 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         if ('\\' === DIRECTORY_SEPARATOR) {
             $this->markTestSkipped('On Windows '.$reason);
         }
+    }
+
+    /**
+     * Gets an object for each method that supports a format, with only that method.
+     *
+     * @return Distill[]
+     */
+    protected function getDistills(string $extension): array
+    {
+        $class = 'Distill\\Format\\Simple\\'.('7z' === $extension ? 'X7z' : ucfirst($extension));
+        $format = new $class();
+        $distills = [];
+        foreach ($this->allMethods as $method) {
+            if (!$method->isSupported() || $method instanceof Unshar) {
+                continue;
+            }
+
+            $distill = new Distill();
+            foreach ($this->allMethods as $other) {
+                if ($other->getName() !== $method->getName()) {
+                    $distill->disableMethod($other->getName());
+                }
+            }
+            if ($method->isFormatSupported($format)) {
+                $distills[$method->getName()] = $distill;
+            }
+        }
+
+        return $distills;
+    }
+
+    /**
+     * Creates a tar file with files, or links if the contents are null.
+     */
+    protected function createTarContents(array $files, string $link = ''): string
+    {
+        $tar = '';
+        foreach ($files as $name => $contents) {
+            $header = str_pad((string) $name, 100, "\0")."0000644\0"."0000000\0"."0000000\0".sprintf('%011o', strlen((string) $contents))."\0"
+                .sprintf('%011o', 1000000000)."\0".'        '.(null === $contents ? '2' : '0').str_pad(null === $contents ? $link : '', 100, "\0")."ustar\0"."00";
+            $header = str_pad($header, 512, "\0");
+            $header = substr_replace($header, sprintf('%06o', array_sum(unpack('C*', $header)))."\0 ", 148, 8);
+            $tar .= $header.str_pad((string) $contents, 512 * (int) ceil(strlen((string) $contents) / 512), "\0");
+        }
+
+        return $tar.('' === $link ? str_repeat("\0", 1024) : '');
     }
 
     protected function clearTemporaryPath()
