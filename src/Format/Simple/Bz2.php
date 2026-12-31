@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Distill\Format\Simple;
 
 use Distill\Format\AbstractFormat;
-use Distill\Format\FormatInterface;
 
 /**
  * A BZIP2 file.
@@ -29,14 +28,6 @@ use Distill\Format\FormatInterface;
  */
 class Bz2 extends AbstractFormat
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function getCompressionRatioLevel(): int
-    {
-        return FormatInterface::RATIO_LEVEL_HIGH;
-    }
-
     /**
      * {@inheritdoc}
      */

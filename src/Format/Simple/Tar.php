@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Distill\Format\Simple;
 
 use Distill\Format\AbstractFormat;
-use Distill\Format\FormatInterface;
 
 /**
  * A TAR file.
@@ -31,14 +30,6 @@ use Distill\Format\FormatInterface;
  */
 class Tar extends AbstractFormat
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function getCompressionRatioLevel(): int
-    {
-        return FormatInterface::RATIO_LEVEL_LOWEST;
-    }
-
     /**
      * {@inheritdoc}
      */

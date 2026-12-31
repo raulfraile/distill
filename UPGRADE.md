@@ -1,5 +1,14 @@
 # Upgrade notes
 
+## From 1.1 to 1.2
+
+* The chooser and the strategies, which selected one file among several with different formats, have been removed:
+  `Distill::getChooser()`, `Container::createChooser()`, `Chooser`, `File`, `FileInterface`, the `Distill\Strategy` namespace,
+  `StrategyRequiredException` and `FormatGuesserRequiredException`. They were made for the old Symfony installer. To know
+  whether a format can be extracted, use `$distill->isFormatSupported()`.
+* Formats no longer have a compression ratio level: `getCompressionRatioLevel()` and the `RATIO_LEVEL_*` constants have been
+  removed. Custom formats that use the constants must remove that method.
+
 ## From 1.1.3 to 1.1.4
 
 This version fixes several security problems. Some changes may affect existing code:

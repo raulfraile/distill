@@ -30,9 +30,9 @@ Why Distill:
   their contents if the extension is wrong.
 * **Made for [files from other people](#files-from-other-people)**: [limits](#limits) for the size and number of files, private temporary
   directories, and links that cannot write outside the target.
-* **Uses what your system has**: PHP extensions, commands, or plain PHP for `tar` and `gz`. If one is missing, it tries the next.
+* **Uses what your system has**: PHP extensions, commands, or plain PHP for `tar`, `gz` and `tar.gz`. If one is missing, it tries the next.
 * **No dependencies**: it does not conflict with the versions of your framework.
-* [Passwords](#passwords), [checksums](#checksum), and a [strategy](#strategies) to choose the best file when there are several.
+* **[Passwords](#passwords) and [checksums](#checksum)**.
 
 Distill does not create or change archives. For that, you can use
 [nelexa/zip](https://github.com/Ne-Lexa/php-zip), [ZipStream-PHP](https://github.com/maennchen/ZipStream-PHP) or
@@ -231,7 +231,8 @@ Distill uses the first available option for each format, starting with the faste
 |---|---|---|---|
 | `zip`, `jar`, `epub`, `apk`, `war`, `ear`, `whl`, `xpi`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp` | `zip` | `unzip`, `7z` | |
 | `tar` | `phar` | `tar`, `bsdtar`, `7z` | Yes |
-| `tar.gz`, `tar.bz2` | `phar` | `tar`, `bsdtar` | |
+| `tar.gz` | `phar` | `tar`, `bsdtar` | Yes |
+| `tar.bz2` | `phar` | `tar`, `bsdtar` | |
 | `tar.xz`, `tar.zst`, `tar.lz`, `tar.lzma`, `tar.Z` | | `tar`, `bsdtar` | |
 | `gz` | `zlib` | `gzip`, `7z` | Yes |
 | `bz2` | `bz2` | `bzip2`, `7z` | |
@@ -258,48 +259,6 @@ Distill uses the first available option for each format, starting with the faste
   the installed one can read.
 * The files inside `exe` files are extracted if they are self-extracting archives or installers. For any other program,
   its internal sections are extracted.
-
-## Strategies
-
-Distill allows to choose one format in case there are many available. For example, it can be
-useful for installers that want to reduce the bandwidth usage trying to choose compression formats
-with higher compression ratio and available in the client machine.
-
-The library provides three strategies (more can be added):
-
-* Minimum size (default): Choose files with higher compression ratio.
-* Uncompression speed: Choose files which are faster to uncompress.
-* Random: Gets a random file which can be uncompressed by the system.
-
-```php
-use Distill\Distill;
-
-$distill = new Distill();
-
-$preferredFile = $distill
-    ->getChooser()
-    ->setStrategy(new \Distill\Strategy\MinimumSize())
-    ->addFile('http://get.symfony.com/Symfony_Standard_Vendors_2.5.3.zip')
-    ->addFile('http://get.symfony.com/Symfony_Standard_Vendors_2.5.3.tgz')
-    ->getPreferredFile();
-
-echo $preferredFile; // http://get.symfony.com/Symfony_Standard_Vendors_2.5.3.tgz
-```
-
-```php
-use Distill\Distill;
-
-$distill = new Distill();
-
-$preferredFile = $distill
-    ->getChooser()
-    ->setStrategy(new \Distill\Strategy\UncompressionSpeed())
-    ->addFile('test.phar')
-    ->addFile('test.zip')
-    ->getPreferredFile();
-
-echo $preferredFile; // test.zip
-``` 
 
 ## Command line tool
 

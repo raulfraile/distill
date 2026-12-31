@@ -16,6 +16,7 @@ use Distill\Method\Command\Unshar;
 use Distill\Method\Command\X7Zip;
 use Distill\Method\Extension\Pear\ArchiveTar;
 use Distill\Method\Extension\PharData;
+use Distill\Method\Native\GzipExtractor;
 use Distill\Method\Native\TarExtractor;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -122,11 +123,6 @@ class DistillTest extends TestCase
             $this->assertEquals($target, $e->getTarget());
             throw $e;
         }
-    }
-
-    public function testChooserIsCreatedProperly()
-    {
-        $this->assertInstanceOf('\\Distill\\Chooser', $this->distill->getChooser());
     }
 
     public function testCanExtractBz2Files()
@@ -472,13 +468,27 @@ class DistillTest extends TestCase
         $this->clearTemporaryPath();
     }
 
+    public function testTarGzFilesOnlyNeedPlainPhp()
+    {
+        foreach ($this->allMethods as $method) {
+            if (!$method instanceof TarExtractor && !$method instanceof GzipExtractor) {
+                $this->distill->disableMethod($method->getName());
+            }
+        }
+
+        $target = $this->getTemporaryPath();
+        $this->assertTrue($this->distill->extract($this->filesPath.'file_ok.tar.gz', $target));
+        $this->assertUncompressed($target, 'file_ok.tar.gz');
+        $this->assertNotEmpty($this->distill->listEntries($this->filesPath.'file_ok.tar.gz'));
+    }
+
     public function testContainerIsOnlyRebuiltAfterDisablingSomething()
     {
         $container = new \ReflectionProperty(Distill::class, 'container');
 
-        $this->distill->getChooser();
+        $this->distill->getSupportChecker();
         $first = $container->getValue($this->distill);
-        $this->distill->getChooser();
+        $this->distill->getSupportChecker();
         $this->assertSame($first, $container->getValue($this->distill));
 
         $this->distill->disableFormat(Format\Simple\Zip::getName());

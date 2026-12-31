@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Distill\Format\Simple;
 
 use Distill\Format\AbstractFormat;
-use Distill\Format\FormatInterface;
 
 /**
  * A ZIP file.
@@ -28,14 +27,6 @@ use Distill\Format\FormatInterface;
  */
 class Zip extends AbstractFormat
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function getCompressionRatioLevel(): int
-    {
-        return FormatInterface::RATIO_LEVEL_LOW;
-    }
-
     /**
      * {@inheritdoc}
      */

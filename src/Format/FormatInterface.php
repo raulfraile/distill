@@ -15,12 +15,6 @@ namespace Distill\Format;
 
 interface FormatInterface
 {
-    public const RATIO_LEVEL_LOWEST = 0;
-    public const RATIO_LEVEL_LOW = 2;
-    public const RATIO_LEVEL_MIDDLE = 5;
-    public const RATIO_LEVEL_HIGH = 7;
-    public const RATIO_LEVEL_HIGHEST = 10;
-
     public const SAMPLE_REGULAR = 0;
 
     /**
@@ -38,13 +32,6 @@ interface FormatInterface
      * @return string Current class FQN.
      */
     public static function getClass(): string;
-
-    /**
-     * Gets the compression ratio level for the format.
-     *
-     * @return integer Compression ratio level (0: low, 10: high)
-     */
-    public function getCompressionRatioLevel(): int;
 
     /**
      * Gets the list of extensions associated to the format.
