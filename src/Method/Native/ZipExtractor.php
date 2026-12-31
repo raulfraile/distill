@@ -23,6 +23,7 @@ use Distill\Method\ListMethodInterface;
 use Distill\Method\LocationTrait;
 use Distill\Method\MethodInterface;
 use Distill\Method\Native\Decoder\Inflater;
+use Distill\Method\Native\GzipExtractor\FileHeader;
 use Distill\Method\OptionsMethodInterface;
 use Distill\Method\OptionsTrait;
 
@@ -92,7 +93,8 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
      */
     public function isSupported(): bool
     {
-        return true;
+        // the decoder uses numbers of 64 bits
+        return PHP_INT_SIZE >= 8;
     }
 
     /**
@@ -320,7 +322,7 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
 
         try {
             fseek($fileHandler, $fields['offset']);
-            $header = $this->readBytes($fileHandler, 30);
+            $header = FileHeader::readBytes($fileHandler, 30);
             if (!str_starts_with($header, self::SIGNATURE_FILE)) {
                 throw new \UnexpectedValueException('Invalid header');
             }
@@ -335,7 +337,7 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
                 (new Inflater($fileHandler, $checkAndWrite))->inflate();
             } else {
                 for ($pending = $fields['compressed_size']; $pending > 0; $pending -= strlen($data)) {
-                    $data = $this->readBytes($fileHandler, min($pending, 65536));
+                    $data = FileHeader::readBytes($fileHandler, min($pending, 65536));
                     $checkAndWrite($data);
                 }
             }
@@ -365,7 +367,7 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
 
             while ($position < $end) {
                 fseek($fileHandler, $position);
-                $header = $this->readBytes($fileHandler, 46);
+                $header = FileHeader::readBytes($fileHandler, 46);
                 if (!str_starts_with($header, self::SIGNATURE_CENTRAL_FILE)) {
                     throw new \UnexpectedValueException('Invalid header');
                 }
@@ -376,8 +378,8 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
                     $header,
                     4
                 );
-                $name = $this->readBytes($fileHandler, $fields['name_length']);
-                $extra = $this->readBytes($fileHandler, $fields['extra_length']);
+                $name = FileHeader::readBytes($fileHandler, $fields['name_length']);
+                $extra = FileHeader::readBytes($fileHandler, $fields['extra_length']);
                 $position += 46 + $fields['name_length'] + $fields['extra_length'] + $fields['comment_length'];
 
                 yield $this->createMember($fields, $name, $this->parseExtraFields($extra), $shift);
@@ -401,7 +403,7 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
         $fileSize = fstat($fileHandler)['size'];
         $start = max(0, $fileSize - 22 - 65535);
         fseek($fileHandler, $start);
-        $data = $this->readBytes($fileHandler, $fileSize - $start);
+        $data = FileHeader::readBytes($fileHandler, $fileSize - $start);
 
         $index = strlen($data);
         do {
@@ -425,7 +427,7 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
                     continue;
                 }
                 fseek($fileHandler, $position);
-                $header = $this->readBytes($fileHandler, 56);
+                $header = FileHeader::readBytes($fileHandler, 56);
                 if (str_starts_with($header, self::SIGNATURE_ZIP64_END)) {
                     $fields = unpack('Vdisk/Vdirectory_disk/Pdisk_files/Pfiles/Psize/Poffset', $header, 16);
                     $end = $position;
@@ -571,25 +573,5 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
         $value = mktime($time >> 11, $time >> 5 & 63, ($time & 31) * 2, $date >> 5 & 15, $date & 31, 1980 + ($date >> 9));
 
         return false === $value ? null : $value;
-    }
-
-    /**
-     * Reads a number of bytes.
-     * @param resource $fileHandler File handler.
-     * @param int      $length      Number of bytes.
-     *
-     * @throws \UnexpectedValueException
-     *
-     * @return string
-     */
-    protected function readBytes($fileHandler, int $length): string
-    {
-        // fread() does not accept a length of zero
-        $data = $length > 0 ? fread($fileHandler, $length) : '';
-        if (false === $data || strlen($data) !== $length) {
-            throw new \UnexpectedValueException('Unexpected end of file');
-        }
-
-        return $data;
     }
 }

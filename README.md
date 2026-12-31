@@ -57,7 +57,8 @@ formats without anything else, but it is only used if there is no specific comma
 
 ### Plain PHP
 
-The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. The one for
+The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. Except for `tar`, they need a
+64-bit version of PHP. The one for
 `zip` files has some restrictions:
 
 * It does not support encrypted files.
