@@ -425,6 +425,7 @@ class Extractor implements ExtractorInterface
             if ($success) {
                 break;
             }
+            $this->removeAttempt($target);
         }
 
         if (false === $success && $format instanceof ComposedFormatInterface) {
@@ -487,6 +488,7 @@ class Extractor implements ExtractorInterface
 
                 return true;
             }
+            $this->removeAttempt($target);
         }
 
         if ($format instanceof ComposedFormatInterface) {
@@ -498,6 +500,19 @@ class Extractor implements ExtractorInterface
         }
 
         return false;
+    }
+
+    /**
+     * Removes the files that a method left before failing. If there were links, the next method could write in the places
+     * they point to.
+     * @param string $target Private directory.
+     */
+    private function removeAttempt(string $target): void
+    {
+        if (is_dir($target)) {
+            $this->filesystem->removeTemporaryDirectory($target);
+            $this->filesystem->mkdir($target);
+        }
     }
 
     /**

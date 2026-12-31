@@ -288,4 +288,33 @@ class SecurityTest extends TestCase
         $this->filesystem->removeTemporaryDirectory($directory);
         $this->assertDirectoryDoesNotExist($directory);
     }
+
+    public function testFilesOfAFailedMethodAreRemovedBeforeTheNextOne()
+    {
+        $this->skipOnWindows('the links need permissions');
+
+        $createMethod = fn(bool $success) => new class ($success) extends TarExtractor {
+            public array $files = [];
+
+            public function __construct(private bool $success) {}
+
+            public function extract(string $file, string $target, FormatInterface $format): bool
+            {
+                $this->files = scandir($target);
+                symlink('/', $target.'/link');
+
+                return $this->success;
+            }
+        };
+
+        foreach ([null, new ExtractOptions(maxFiles: 5)] as $i => $options) {
+            $methods = [$createMethod(false), $createMethod(true)];
+            $extractor = new Extractor($methods, new SupportChecker($methods, [new Tar()]));
+            $file = $this->createFile('data.tar', $this->createTarContents(['a.txt' => 'a']));
+
+            $target = $this->getTemporaryPath().'/target'.$i;
+            $this->assertTrue($extractor->extract($file, $target, new FormatChain([new Tar()]), $options));
+            $this->assertSame(['.', '..'], $methods[1]->files);
+        }
+    }
 }

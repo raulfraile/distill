@@ -16,6 +16,8 @@ See the [upgrade notes](UPGRADE.md) for the changes that may affect your code.
 - The `zlib` and `bz2` extensions reject corrupt and truncated files, instead of extracting a part of them
 - The `bz2` extension extracts all the streams of a file, instead of only the first one
 - The `zlib` and `bz2` extensions accept files with empty contents
+- The `zip` extension keeps the links and permissions, and rejects files with members outside the target directory
+- If a method fails, the files that it left are removed before trying the next one
 - `tar` files keep their links and dates when there are no commands, as the `phar` extension is now the last option
 - Only the commands that a format needs are searched, and only once, so creating a `Distill` object is much faster
 - Removed the chooser and the strategies, see the [upgrade notes](UPGRADE.md)

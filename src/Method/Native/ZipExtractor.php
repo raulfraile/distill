@@ -256,7 +256,7 @@ class ZipExtractor extends AbstractMethod implements ListMethodInterface, Option
     {
         $this->prepareLocation($location);
 
-        $destination = fopen($location, 'wb');
+        $destination = @fopen($location, 'wb');
         if (false === $destination) {
             throw new \RuntimeException(sprintf('Failed to write "%s"', $location));
         }
