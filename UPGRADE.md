@@ -8,6 +8,15 @@
   whether a format can be extracted, use `$distill->isFormatSupported()`.
 * Formats no longer have a compression ratio level: `getCompressionRatioLevel()` and the `RATIO_LEVEL_*` constants have been
   removed. Custom formats that use the constants must remove that method.
+* The `zlib` and `bz2` extensions throw a `FileCorruptedException` if a file is corrupt or truncated. Before, a part of it
+  was extracted without any error.
+* The `zip` extension throws a `FileCorruptedException` if a file is damaged, or if it has members outside the target
+  directory, such as `../a.txt`. Before, those members were extracted inside. It also restores links and permissions.
+* `maxFiles` counts the directories that are part of the names before extracting, so a file may be rejected earlier.
+* The methods are tried in a different order, which depends on the format: `getUncompressionSpeedLevel()` receives it. To
+  avoid a method, use `disableMethod()`.
+* The commands are searched once for each process. A long process does not notice the ones that are installed later.
+* The plain PHP method for `gz` files needs a 64-bit version of PHP.
 
 ## From 1.1.3 to 1.1.4
 
