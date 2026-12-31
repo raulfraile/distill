@@ -63,21 +63,6 @@ class FormatChain implements FormatChainInterface, \Countable, \ArrayAccess, \It
     /**
      * {@inheritdoc}
      */
-    public function getCompressionRatioLevel(): int
-    {
-        // highest ratio level from all formats
-        $maxLevel = FormatInterface::RATIO_LEVEL_LOWEST;
-
-        foreach ($this->formats as $format) {
-            $maxLevel = max($maxLevel, $format->getCompressionRatioLevel());
-        }
-
-        return $maxLevel;
-    }
-
-    /**
-     * {@inheritdoc}
-     */
     public function offsetExists(mixed $offset): bool
     {
         return isset($this->formats[$offset]);

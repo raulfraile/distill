@@ -4,7 +4,7 @@
     "keywords": [
         "compression", "extractor", "zip", "gzip", "phar", "rar",
         "tar.gz", "xz", "tar.xz", "bzip2", "bzip", "7zip", "cab",
-        "epub", "unzip", "bz2", "tgz", "strategy", "archive"
+        "epub", "unzip", "bz2", "tgz", "archive"
     ],
     "license": "MIT",
     "authors": [

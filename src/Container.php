@@ -16,7 +16,6 @@ namespace Distill;
 use Distill\Extractor\Extractor;
 use Distill\Format\FormatInterface;
 use Distill\Method\MethodInterface;
-use Distill\Strategy\MinimumSize;
 
 /**
  * Creates the objects needed to extract files, using the methods available in the system.
@@ -170,16 +169,6 @@ class Container
     public function createFormatGuesser(): FormatGuesserInterface
     {
         return new FormatGuesser($this->formats);
-    }
-
-    /**
-     * Creates a chooser, without any files.
-     *
-     * @return Chooser
-     */
-    public function createChooser(): Chooser
-    {
-        return new Chooser($this->supportChecker, new MinimumSize(), $this->createFormatGuesser(), $this->methods);
     }
 
     /**

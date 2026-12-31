@@ -30,13 +30,6 @@ interface FormatChainInterface
     public function isEmpty(): bool;
 
     /**
-     * Gets the compression ratio level for the whole chain.
-     *
-     * @return integer Compression ratio level (0: low, 10: high)
-     */
-    public function getCompressionRatioLevel(): int;
-
-    /**
      * Gets the number of formats contained in the chain.
      *
      * @return int Number of formats.

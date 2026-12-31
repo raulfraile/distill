@@ -390,18 +390,6 @@ class Distill
     }
 
     /**
-     * Gets the file chooser.
-     *
-     * @return Chooser
-     */
-    public function getChooser(): Chooser
-    {
-        $this->initializeIfNotInitialized();
-
-        return $this->container->createChooser();
-    }
-
-    /**
      * Checks whether the format is supported.
      * @param FormatInterface $format Format to be checked.
      *
@@ -469,7 +457,7 @@ class Distill
     }
 
     /**
-     * Gets the file chooser.
+     * Gets the support checker.
      *
      * @return SupportCheckerInterface
      */

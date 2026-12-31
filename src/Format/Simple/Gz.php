@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Distill\Format\Simple;
 
 use Distill\Format\AbstractFormat;
-use Distill\Format\FormatInterface;
 
 /**
  * A GZIP file.
@@ -26,14 +25,6 @@ use Distill\Format\FormatInterface;
  */
 class Gz extends AbstractFormat
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function getCompressionRatioLevel(): int
-    {
-        return FormatInterface::RATIO_LEVEL_MIDDLE;
-    }
-
     /**
      * {@inheritdoc}
      */

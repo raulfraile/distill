@@ -25,18 +25,4 @@ abstract class AbstractComposedFormat extends AbstractFormat implements Composed
     {
         return $this->formats;
     }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function getCompressionRatioLevel(): int
-    {
-        $maxLevel = FormatInterface::RATIO_LEVEL_LOWEST;
-
-        foreach ($this->formats as $format) {
-            $maxLevel = max($maxLevel, $format->getCompressionRatioLevel());
-        }
-
-        return $maxLevel;
-    }
 }
