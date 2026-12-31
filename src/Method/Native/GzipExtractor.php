@@ -49,7 +49,8 @@ class GzipExtractor extends AbstractMethod implements OptionsMethodInterface
      */
     public function isSupported(): bool
     {
-        return true;
+        // the decoder uses numbers of 64 bits
+        return PHP_INT_SIZE >= 8;
     }
 
     /**
