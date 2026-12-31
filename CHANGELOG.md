@@ -2,7 +2,10 @@
 
 See the [upgrade notes](UPGRADE.md) for the changes that may affect your code.
 
-## 1.2.0 (unreleased)
+## 1.2.0 (2026-12-31)
+
+This version can extract more formats with plain PHP, and chooses the fastest and safest method for each one. Updating is
+recommended if you use `maxFiles` with files from other people.
 
 - Added `read()` and `readStream()`, to read a single file without extracting the others
 - `zip` files, and the formats based on them, can be extracted with plain PHP if there is no extension or command
