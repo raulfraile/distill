@@ -236,9 +236,7 @@ to limit its size, filter the entries, or set the password or the checksum. `pha
 
 For each format, Distill looks for the fastest and safest option among the ones available:
 
-- Options that detect damaged files and keep the links, permissions and dates go before faster ones that do not. The
-  exception is the `zip` extension, which extracts links as normal files and does not restore the permissions. It is used
-  if there is no `unzip` or `7z`, as it is much faster than plain PHP, and also with options such as the limits.
+- Options that detect damaged files and keep the links, permissions and dates go before faster ones that do not.
 - Then, the fastest ones go first, based on measurements with small and big files. For example, `gz` and `bz2` files use
   the PHP extensions, as running a command takes longer.
 - Plain PHP is usually the last option, as it is slower.
