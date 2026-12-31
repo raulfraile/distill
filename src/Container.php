@@ -75,6 +75,7 @@ class Container
             Method\Extension\Zlib::getClass(),
             Method\Native\TarExtractor::getClass(),
             Method\Native\GzipExtractor::getClass(),
+            Method\Native\ZipExtractor::getClass(),
         ];
 
         $formatsClasses = [
