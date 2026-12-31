@@ -8,8 +8,13 @@ use Distill\Distill;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Exception\IO\Input\LimitExceededException;
 use Distill\ExtractOptions;
+use Distill\Extractor\Extractor;
 use Distill\Format;
+use Distill\Format\FormatChain;
+use Distill\Format\FormatInterface;
+use Distill\Format\Simple\Tar;
 use Distill\Method\Native\TarExtractor;
+use Distill\SupportChecker;
 
 class SecurityTest extends TestCase
 {
@@ -235,5 +240,52 @@ class SecurityTest extends TestCase
             $this->assertSame($this->getTemporaryPath().'/real', readlink($this->target), $name);
             $this->assertSame(['.', '..', 'file'], scandir($this->getTemporaryPath().'/outside'), $name);
         }
+    }
+
+    public function testDirectoriesInTheNamesAreCountedBeforeExtracting()
+    {
+        $file = $this->createFile('data.tar', $this->createTarContents(['a/b/c/d/e.txt' => 'a', 'a/b/f.txt' => 'b']));
+        $target = $this->getTemporaryPath().'/target';
+        $method = new class extends TarExtractor {
+            public int $extractions = 0;
+
+            public function extract(string $file, string $target, FormatInterface $format): bool
+            {
+                $this->extractions++;
+
+                return parent::extract($file, $target, $format);
+            }
+        };
+        $formats = [new Tar()];
+        $extractor = new Extractor([$method], new SupportChecker([$method], $formats));
+
+        try {
+            $extractor->extract($file, $target, new FormatChain($formats), new ExtractOptions(maxFiles: 5));
+            $this->fail('The limit should be exceeded');
+        } catch (LimitExceededException) {
+            $this->assertSame(0, $method->extractions);
+            $this->assertFileDoesNotExist($target);
+        }
+
+        // 2 files and 4 directories
+        $this->assertTrue($extractor->extract($file, $target, new FormatChain($formats), new ExtractOptions(maxFiles: 6)));
+    }
+
+    public function testManyNestedDirectoriesAreRemoved()
+    {
+        $this->skipOnWindows('the length of the paths is limited');
+        if ('Darwin' === PHP_OS_FAMILY) {
+            $this->markTestSkipped('On macOS the length of the paths is limited');
+        }
+
+        // more than the number of files that a process can usually open
+        $directory = $this->getTemporaryPath().'/data';
+        mkdir($directory.str_repeat('/a', 1500), 0o777, true);
+
+        $this->filesystem->copyDirectory($directory, $directory.'2');
+        $this->assertDirectoryExists($directory.'2'.str_repeat('/a', 1500));
+
+        $this->filesystem->removeTemporaryDirectory($directory);
+        $this->assertDirectoryDoesNotExist($directory);
     }
 }

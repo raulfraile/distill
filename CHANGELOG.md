@@ -8,6 +8,8 @@ See the [upgrade notes](UPGRADE.md) for the changes that may affect your code.
 - `zip` files, and the formats based on them, can be extracted with plain PHP if there is no extension or command
 - `xz` and `tar.xz` files can also be extracted with plain PHP
 - The plain PHP method for `gz` files is between 10 and 80 times faster, and no longer keeps the whole file in memory
+- `maxFiles` also counts, before extracting anything, the directories that are only part of the names of other files
+- Files with hundreds of nested directories no longer make the deletion of the temporary files fail
 - Removed the chooser and the strategies, see the [upgrade notes](UPGRADE.md)
 
 ## 1.1.4 (2026-12-30)

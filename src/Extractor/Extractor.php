@@ -463,6 +463,9 @@ class Extractor implements ExtractorInterface
                 $size = array_sum(array_map(fn(Entry $entry): int => $entry->size ?? 0, $entries));
                 $files = array_filter($entries, fn(Entry $entry): bool => !$this->isRoot($entry));
                 $guard->check($size, count($files));
+                if (null !== $options->maxFiles) {
+                    $guard->check($size, $this->countPaths($entries, $options->maxFiles));
+                }
             }
 
             if ($method->extractWithOptions($source, $target, $format, $options, $guard)) {
@@ -484,6 +487,35 @@ class Extractor implements ExtractorInterface
         }
 
         return false;
+    }
+
+    /**
+     * Counts the files and directories that are needed for some entries. A long name may need thousands of directories,
+     * although they are not in the list.
+     * @param Entry[] $entries
+     * @param int     $maxFiles Number to stop at when it is exceeded.
+     *
+     * @return int
+     */
+    private function countPaths(array $entries, int $maxFiles): int
+    {
+        $paths = [];
+        foreach ($entries as $entry) {
+            // a hash instead of the path, as the paths of all the parents may need a lot of memory
+            $path = '';
+            foreach (preg_split('\\' === DIRECTORY_SEPARATOR ? '#[/\\\\]#' : '#/#', $entry->name) as $part) {
+                if ('' === $part || '.' === $part) {
+                    continue;
+                }
+                $path = hash('xxh128', $path.'/'.$part, true);
+                $paths[$path] = true;
+                if (count($paths) > $maxFiles) {
+                    return count($paths);
+                }
+            }
+        }
+
+        return count($paths);
     }
 
     /**
