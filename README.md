@@ -57,8 +57,8 @@ formats without anything else, but it is only used if there is no specific comma
 
 ### Plain PHP
 
-The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. They
-have some restrictions:
+The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. Except for
+`tar`, they need a 64-bit version of PHP. They have some restrictions:
 
 * `zip`: encrypted files are not supported, and neither are compression methods other than the usual one (deflate).
 * `xz`: up to 64 MB of memory are needed for the files compressed with the highest level. Files that need more, because of
