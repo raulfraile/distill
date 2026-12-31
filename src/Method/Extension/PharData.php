@@ -67,7 +67,8 @@ class PharData extends AbstractMethod
      */
     public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
-        return MethodInterface::SPEED_LEVEL_MIDDLE;
+        // it is fast, but the links are extracted as files, and the dates are lost
+        return MethodInterface::SPEED_LEVEL_LOWEST;
     }
 
     /**

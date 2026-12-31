@@ -42,17 +42,89 @@ class Bzip2 extends AbstractMethod implements OptionsMethodInterface
             throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH);
         }
 
-        $source = bzopen($file, 'r');
-
         $this->getFilesystem()->mkdir($target);
-        $destination = fopen($target.DIRECTORY_SEPARATOR.$basename, 'w');
+        $location = $target.DIRECTORY_SEPARATOR.$basename;
+        $destination = fopen($location, 'wb');
+        if (false === $destination) {
+            throw new \RuntimeException(sprintf('Failed to write "%s"', $location));
+        }
 
-        $bytes = $this->copyStream($source, $destination);
+        $isValid = false;
+        try {
+            foreach ($this->findStreams($file) as $position) {
+                $this->extractStream($file, $position, $destination);
+            }
+            $isValid = true;
+        } finally {
+            fclose($destination);
+            if (!$isValid) {
+                $this->getFilesystem()->remove($location);
+            }
+        }
 
-        bzclose($source);
-        fclose($destination);
+        return true;
+    }
 
-        return $bytes > 0;
+    /**
+     * Extracts one of the streams of a file.
+     * @param string   $file        File name.
+     * @param int      $position    Position of the stream.
+     * @param resource $destination Destination.
+     *
+     * @throws Exception\IO\Input\FileCorruptedException
+     */
+    private function extractStream(string $file, int $position, $destination): void
+    {
+        $handler = fopen($file, 'rb');
+        fseek($handler, $position);
+        $source = bzopen($handler, 'r');
+        if (false === $source) {
+            throw new \RuntimeException(sprintf('Failed to read "%s"', $file));
+        }
+
+        try {
+            $this->copyStream($source, $destination);
+            // reading a file that is corrupt or truncated only stops
+            if (0 !== bzerrno($source)) {
+                throw new Exception\IO\Input\FileCorruptedException($file, Exception\IO\Input\FileCorruptedException::SEVERITY_HIGH);
+            }
+        } finally {
+            bzclose($source);
+        }
+    }
+
+    /**
+     * Finds the streams of a file. There may be several, one after the other, but the extension only reads one.
+     * @param string $file File name.
+     *
+     * @return \Generator<int> Positions.
+     */
+    private function findStreams(string $file): \Generator
+    {
+        yield 0;
+
+        $handler = fopen($file, 'rb');
+        try {
+            $position = 0;
+            $data = '';
+            while (!feof($handler) && false !== $part = fread($handler, 65536)) {
+                $data .= $part;
+                // the header, and the start of a block or the end of the stream
+                preg_match_all('/BZh[1-9](?:1AY&SY|\x17rE8P\x90)/', $data, $matches, PREG_OFFSET_CAPTURE);
+                foreach ($matches[0] as [, $offset]) {
+                    if ($position + $offset > 0) {
+                        yield $position + $offset;
+                    }
+                }
+
+                // it may be split between two parts
+                $rest = substr($data, -9);
+                $position += strlen($data) - strlen($rest);
+                $data = $rest;
+            }
+        } finally {
+            fclose($handler);
+        }
     }
 
     /**
@@ -80,7 +152,8 @@ class Bzip2 extends AbstractMethod implements OptionsMethodInterface
      */
     public static function getUncompressionSpeedLevel(?Format\FormatInterface $format = null): int
     {
-        return MethodInterface::SPEED_LEVEL_LOW;
+        // there is no need to run a command
+        return MethodInterface::SPEED_LEVEL_HIGHEST;
     }
 
     public function isFormatSupported(Format\FormatInterface $format): bool

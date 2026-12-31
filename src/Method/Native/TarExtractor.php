@@ -676,7 +676,7 @@ class TarExtractor extends AbstractMethod implements ListMethodInterface, Option
      */
     public static function getUncompressionSpeedLevel(?FormatInterface $format = null): int
     {
-        return MethodInterface::SPEED_LEVEL_LOWEST;
+        return MethodInterface::SPEED_LEVEL_LOW;
     }
 
     /**
