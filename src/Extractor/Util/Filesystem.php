@@ -58,7 +58,7 @@ class Filesystem
     {
         $this->mkdir($target);
 
-        foreach (new \FilesystemIterator($source, \FilesystemIterator::SKIP_DOTS) as $file) {
+        foreach ($this->listDirectory($source) as $file) {
             $path = $file->getPathname();
             $targetPath = $target.DIRECTORY_SEPARATOR.$file->getFilename();
 
@@ -130,9 +130,7 @@ class Filesystem
      */
     public function removeContents(string $directory): void
     {
-        // get the full list before removing anything
-        $files = iterator_to_array(new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS), false);
-        foreach ($files as $file) {
+        foreach ($this->listDirectory($directory) as $file) {
             $this->remove($file->getPathname());
         }
     }
@@ -188,8 +186,7 @@ class Filesystem
         }
 
         $isRemoved = false;
-        $files = iterator_to_array(new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS), false);
-        foreach ($files as $file) {
+        foreach ($this->listDirectory($directory) as $file) {
             $path = $file->getPathname();
             $name = $prefix.$file->getFilename();
             $fileStat = lstat($path);
@@ -235,8 +232,7 @@ class Filesystem
     {
         $this->mkdir($target);
 
-        $files = iterator_to_array(new \FilesystemIterator($source, \FilesystemIterator::SKIP_DOTS), false);
-        foreach ($files as $file) {
+        foreach ($this->listDirectory($source) as $file) {
             $path = $file->getPathname();
             $targetPath = $target.DIRECTORY_SEPARATOR.$file->getFilename();
             $isDirectory = is_dir($path) && !is_link($path);
@@ -270,6 +266,18 @@ class Filesystem
     }
 
     /**
+     * Gets the full list of files of a directory. It is closed before using the files, as they may change, and the system
+     * limits the number of directories that can be open at the same time.
+     * @param string $directory Directory.
+     *
+     * @return \SplFileInfo[]
+     */
+    private function listDirectory(string $directory): array
+    {
+        return iterator_to_array(new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS), false);
+    }
+
+    /**
      * Gives the owner access to a directory and all its subdirectories.
      * @param string $directory Directory.
      */
@@ -280,7 +288,7 @@ class Filesystem
         }
 
         @chmod($directory, 0o700);
-        foreach (new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS) as $file) {
+        foreach ($this->listDirectory($directory) as $file) {
             $this->makeAccessible($file->getPathname());
         }
     }
