@@ -5,6 +5,7 @@ See the [upgrade notes](UPGRADE.md) for the changes that may affect your code.
 ## 1.2.0 (unreleased)
 
 - Added `read()` and `readStream()`, to read a single file without extracting the others
+- The plain PHP method for `gz` files is between 10 and 80 times faster, and no longer keeps the whole file in memory
 - Removed the chooser and the strategies, see the [upgrade notes](UPGRADE.md)
 
 ## 1.1.4 (2026-12-30)
