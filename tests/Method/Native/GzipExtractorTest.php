@@ -7,7 +7,6 @@ namespace Distill\Tests\Method\Native;
 use Distill\Exception\IO\Input\FileCorruptedException;
 use Distill\Format;
 use Distill\Method;
-use Distill\Method\Native\GzipExtractor\HuffmanTree;
 use Distill\Tests\Method\AbstractMethodTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -78,12 +77,17 @@ class GzipExtractorTest extends AbstractMethodTestCase
         }
     }
 
-    public function testTreeWithoutCodesHasNoSymbols()
+    public function testWrongChecksumLeavesNoFile()
     {
-        $tree = HuffmanTree::createFromLengths([0]);
+        $contents = gzencode('content');
+        $contents[strlen($contents) - 8] = $contents[strlen($contents) - 8] ^ "\1";
 
-        $this->assertSame([], $tree->getValues());
-        $this->assertFalse($tree->decode('0'));
+        try {
+            $this->extractGzContents($contents);
+            $this->fail('The file should not be valid');
+        } catch (FileCorruptedException) {
+            $this->assertSame(['.', '..'], scandir($this->getTemporaryPath().'/target'));
+        }
     }
 
     /**

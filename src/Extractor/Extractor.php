@@ -505,7 +505,7 @@ class Extractor implements ExtractorInterface
     protected function getExactMethodsFirst(): array
     {
         $methods = $this->methods;
-        // the native gzip method is exact too, but very slow
+        // the native gzip method is exact too, but slower than the commands
         $getOrder = fn(MethodInterface $method): int => $method instanceof AbstractCommandMethod
             ? 1
             : ($method instanceof GzipExtractor ? 2 : 0);
