@@ -30,7 +30,7 @@ Why Distill:
   their contents if the extension is wrong.
 * **Made for [files from other people](#files-from-other-people)**: [limits](#limits) for the size and number of files, private temporary
   directories, and links that cannot write outside the target.
-* **Uses what your system has**: PHP extensions, commands, or plain PHP for `zip`, `tar`, `gz` and `tar.gz`. If one is missing, it tries the next.
+* **Uses what your system has**: PHP extensions, commands, or plain PHP for `zip`, `tar`, `gz`, `xz`, `tar.gz` and `tar.xz`. If one is missing, it tries the next.
 * **No dependencies**: it does not conflict with the versions of your framework.
 * **[Passwords](#passwords) and [checksums](#checksum)**.
 
@@ -57,12 +57,12 @@ formats without anything else, but it is only used if there is no specific comma
 
 ### Plain PHP
 
-The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. Except for `tar`, they need a
-64-bit version of PHP. The one for
-`zip` files has some restrictions:
+The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. Except for
+`tar`, they need a 64-bit version of PHP. They have some restrictions:
 
-* It does not support encrypted files.
-* It only supports the usual compression method (deflate) and files without compression. The others are very unusual.
+* `zip`: encrypted files are not supported, and neither are compression methods other than the usual one (deflate).
+* `xz`: up to 64 MB of memory are needed for the files compressed with the highest level. Files that need more, because of
+  special options, are not supported, and neither are the ones that use filters for programs, such as `--x86`.
 
 ### Windows
 
@@ -242,10 +242,12 @@ Distill uses the first available option for each format, starting with the faste
 | `tar` | `phar` | `tar`, `bsdtar`, `7z` | Yes |
 | `tar.gz` | `phar` | `tar`, `bsdtar` | Yes |
 | `tar.bz2` | `phar` | `tar`, `bsdtar` | |
-| `tar.xz`, `tar.zst`, `tar.lz`, `tar.lzma`, `tar.Z` | | `tar`, `bsdtar` | |
+| `tar.xz` | | `tar`, `bsdtar` | Yes, [with restrictions](#plain-php) |
+| `tar.zst`, `tar.lz`, `tar.lzma`, `tar.Z` | | `tar`, `bsdtar` | |
 | `gz` | `zlib` | `gzip`, `7z` | Yes |
 | `bz2` | `bz2` | `bzip2`, `7z` | |
-| `xz`, `lzma` | | `xz`, `7z` | |
+| `xz` | | `xz`, `7z` | Yes, [with restrictions](#plain-php) |
+| `lzma` | | `xz`, `7z` | |
 | `zst` | | `zstd`, `7z` | |
 | `lz` | | `lzip` | |
 | `Z` | | `gzip`, `7z` | |

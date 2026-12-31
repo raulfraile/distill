@@ -180,7 +180,7 @@ class OptionsTest extends TestCase
             }
         }
 
-        foreach ([new Method\Extension\Zip(), new Method\Extension\Zlib(), new Method\Native\TarExtractor(), new Method\Native\GzipExtractor(), new Method\Native\ZipExtractor()] as $method) {
+        foreach ([new Method\Extension\Zip(), new Method\Extension\Zlib(), new Method\Native\TarExtractor(), new Method\Native\GzipExtractor(), new Method\Native\ZipExtractor(), new Method\Native\XzExtractor()] as $method) {
             if ($method->isSupported()) {
                 $this->assertContains($method->getName(), $tested);
             }
