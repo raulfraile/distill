@@ -40,6 +40,7 @@ use Distill\Method\ListMethodInterface;
 use Distill\Method\MethodInterface;
 use Distill\Method\Native\GzipExtractor;
 use Distill\Method\Native\GzipExtractor\FileHeader;
+use Distill\Method\Native\ZipExtractor;
 use Distill\Method\OptionsMethodInterface;
 use Distill\SignatureDetector;
 use Distill\SupportCheckerInterface;
@@ -505,10 +506,10 @@ class Extractor implements ExtractorInterface
     protected function getExactMethodsFirst(): array
     {
         $methods = $this->methods;
-        // the native gzip method is exact too, but slower than the commands
+        // the native methods that uncompress are exact too, but slower than the commands
         $getOrder = fn(MethodInterface $method): int => $method instanceof AbstractCommandMethod
             ? 1
-            : ($method instanceof GzipExtractor ? 2 : 0);
+            : ($method instanceof GzipExtractor || $method instanceof ZipExtractor ? 2 : 0);
         usort($methods, fn(MethodInterface $a, MethodInterface $b): int => $getOrder($a) <=> $getOrder($b));
 
         return $methods;

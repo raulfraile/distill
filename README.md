@@ -30,7 +30,7 @@ Why Distill:
   their contents if the extension is wrong.
 * **Made for [files from other people](#files-from-other-people)**: [limits](#limits) for the size and number of files, private temporary
   directories, and links that cannot write outside the target.
-* **Uses what your system has**: PHP extensions, commands, or plain PHP for `tar`, `gz` and `tar.gz`. If one is missing, it tries the next.
+* **Uses what your system has**: PHP extensions, commands, or plain PHP for `zip`, `tar`, `gz` and `tar.gz`. If one is missing, it tries the next.
 * **No dependencies**: it does not conflict with the versions of your framework.
 * **[Passwords](#passwords) and [checksums](#checksum)**.
 
@@ -54,6 +54,15 @@ formats without anything else, but it is only used if there is no specific comma
 * It does not support passwords. Encrypted `rar` files may throw `FileCorruptedException`.
 * It cannot use filters and limits at the same time, or limits with `listEntries()`.
 * It only supports some of the `rar` files.
+
+### Plain PHP
+
+The methods in plain PHP need nothing else, but are slower, so they are only used if there is no other option. Except for `tar`, they need a
+64-bit version of PHP. The one for
+`zip` files has some restrictions:
+
+* It does not support encrypted files.
+* It only supports the usual compression method (deflate) and files without compression. The others are very unusual.
 
 ### Windows
 
@@ -205,7 +214,7 @@ try {
 
 The password is never part of the commands that are executed, as other users of the system could see it. It is ignored
 if the file is not encrypted. The `zip` extension or the `7z` command are needed for `zip` files, as `unzip` cannot
-receive passwords safely.
+receive passwords safely and plain PHP does not support them.
 
 ## List the contents
 
@@ -229,7 +238,7 @@ Distill uses the first available option for each format, starting with the faste
 
 | Format | PHP extensions | Commands | Plain PHP |
 |---|---|---|---|
-| `zip`, `jar`, `epub`, `apk`, `war`, `ear`, `whl`, `xpi`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp` | `zip` | `unzip`, `7z` | |
+| `zip`, `jar`, `epub`, `apk`, `war`, `ear`, `whl`, `xpi`, `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp` | `zip` | `unzip`, `7z` | Yes, [with restrictions](#plain-php) |
 | `tar` | `phar` | `tar`, `bsdtar`, `7z` | Yes |
 | `tar.gz` | `phar` | `tar`, `bsdtar` | Yes |
 | `tar.bz2` | `phar` | `tar`, `bsdtar` | |

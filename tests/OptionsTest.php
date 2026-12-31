@@ -180,7 +180,7 @@ class OptionsTest extends TestCase
             }
         }
 
-        foreach ([new Method\Extension\Zip(), new Method\Extension\Zlib(), new Method\Native\TarExtractor(), new Method\Native\GzipExtractor()] as $method) {
+        foreach ([new Method\Extension\Zip(), new Method\Extension\Zlib(), new Method\Native\TarExtractor(), new Method\Native\GzipExtractor(), new Method\Native\ZipExtractor()] as $method) {
             if ($method->isSupported()) {
                 $this->assertContains($method->getName(), $tested);
             }
@@ -751,7 +751,7 @@ class OptionsTest extends TestCase
                 $this->assertPasswordError(true, $file, fn() => $distill->extract($file, $this->target.'missing'), $case);
             }
 
-            if (!$method instanceof ListMethodInterface) {
+            if (!$method instanceof ListMethodInterface || $method instanceof Method\Native\ZipExtractor) {
                 try {
                     $distill->extract($file, $this->target, null, new ExtractOptions(password: $password));
                     $this->fail('The method does not support passwords: '.$case);
